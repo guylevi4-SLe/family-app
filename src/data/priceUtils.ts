@@ -54,6 +54,26 @@ export function cheapestByUnit(history: PriceEntry[]) {
   return (h: PriceEntry) => (count.get(h.unit ?? '') ?? 0) > 1 && h.price === best.get(h.unit ?? '');
 }
 
+/**
+ * The cheapest and the average of the prices paid in the latest price's unit
+ * (per kilo and per item are never mixed), and whether the latest is above the cheapest.
+ */
+export function priceSummary(history: PriceEntry[]) {
+  const last = history[0];
+  if (!last) return null;
+  const unit = last.unit ?? '';
+  const same = history.filter((h) => (h.unit ?? '') === unit);
+  const cheapest = same.reduce((a, b) => (b.price < a.price ? b : a));
+  const average = Math.round((same.reduce((sum, h) => sum + h.price, 0) / same.length) * 100) / 100;
+  return { last, unit, count: same.length, cheapest, average, aboveCheapest: last.price > cheapest.price };
+}
+
+/** "9.12.26": the day a price was paid. */
+export function priceDate(e: PriceEntry): string {
+  const d = new Date(time(e));
+  return `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)}`;
+}
+
 const NUMBER_WORDS: Record<string, number> = {
   חצי: 0.5, רבע: 0.25, אחד: 1, אחת: 1, שני: 2, שתי: 2, שניים: 2, שתיים: 2, שלושה: 3, שלוש: 3, ארבעה: 4, ארבע: 4, חמישה: 5, חמש: 5,
 };

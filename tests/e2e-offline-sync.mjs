@@ -157,14 +157,27 @@ async function main() {
     const plainH = await row(dad, 'לחם').evaluate((el) => el.getBoundingClientRect().height);
     assert.equal(rowH, plainH, 'the price tag does not make the row taller');
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/price-tag.png` });
-    // A tag, a quantity and a price together stay on screen: they wrap under the name instead of being cut off.
+    // A tap on the price opens the product's price history; editing is a tap further.
     await tag.click();
+    const priceSheet = dad.page.getByRole('dialog', { name: "מחירים של קוטג' 3%" });
+    await priceSheet.getByRole('list', { name: 'היסטוריית מחירים' }).getByText('רמי לוי').waitFor();
+    assert.equal(await kindSheet.count(), 0, 'the price opens its history, not the edit sheet');
+    await priceSheet.getByRole('button', { name: 'עריכת המוצר' }).click();
+    await priceSheet.waitFor({ state: 'detached' });
+    // A dearer price at another store: the row gets an arrow, still showing the last price.
+    await kindSheet.getByLabel('מחיר חדש').fill('6.90');
+    await kindSheet.getByLabel('חנות').fill('שופרסל');
+    await kindSheet.getByRole('button', { name: 'הוספה', exact: true }).click();
+    await kindSheet.getByRole('list', { name: 'היסטוריית מחירים' }).getByText('שופרסל').waitFor();
+    // A tag, a quantity and a price together stay on screen: they wrap under the name instead of being cut off.
     await kindSheet.getByLabel('כמות', { exact: true }).fill('2 ק"ג');
     await kindSheet.getByRole('button', { name: 'לא דחוף' }).click();
     await kindSheet.getByRole('button', { name: 'שמירה' }).click();
     await kindSheet.waitFor({ state: 'detached' });
     const full = row(dad, "קוטג' 3%");
     await full.locator('.urgency.low').waitFor();
+    const dearTag = full.getByRole('button', { name: 'מחיר אחרון ₪6.90 בשופרסל, יקר מהזול ששילמתם ₪5.90', exact: true });
+    await dearTag.locator('.price-up').waitFor();
     const fits = await full.evaluate((r) => {
       const box = r.getBoundingClientRect();
       return [...r.querySelectorAll('.name, .urgency, .qty, .price-tag, .edit')].every((el) => {
@@ -174,12 +187,19 @@ async function main() {
     });
     assert.ok(fits, 'name, tag, quantity, price and edit button all fit on screen');
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/row-tags.png` });
-    await tag.click();
+    await dearTag.click();
+    const summary = priceSheet.locator('.price-summary');
+    await summary.getByText('₪6.90').waitFor();
+    assert.match(await summary.innerText(), /הכי זול\s*₪5.90\s*רמי לוי/);
+    assert.match(await summary.innerText(), /ממוצע\s*₪6.40/);
+    assert.equal(await priceSheet.getByRole('list', { name: 'היסטוריית מחירים' }).locator('li').count(), 2);
+    if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/price-history.png` });
+    await priceSheet.getByRole('button', { name: 'עריכת המוצר' }).click();
     await kindSheet.getByRole('list', { name: 'היסטוריית מחירים' }).getByText('רמי לוי').waitFor();
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/price-sheet.png` });
     await kindSheet.getByRole('button', { name: 'מחיקה' }).click();
     await row(dad, "קוטג' 3%").waitFor({ state: 'detached' });
-    ok('a price paid is kept per product, shown as a small tag, and "קוטג\'" can become the kind bought before');
+    ok('a price paid is kept per product, shown as a small tag (with an arrow when above the cheapest), its history a tap away, and "קוטג\'" can become the kind bought before');
 
     step('Dad invites the daughter; she cannot see anything until approved');
     await dad.page.getByLabel('הגדרות').click();

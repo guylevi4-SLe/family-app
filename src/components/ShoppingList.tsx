@@ -4,7 +4,8 @@ import { splitBought } from '../data/bought';
 import { addItems, addStaplesToList, clearChecked, parseItems, updateItem, byUrgency, qtyLabel, type Item, type Urgency } from '../data/items';
 import { useOverrides, usePrices } from '../data/hooks';
 import { onList, preferStaples, suggestStaples } from '../data/stapleMatch';
-import { ago, cheapestByUnit, knownStores, priceKey, priceLabel, pricesByKey, type PriceEntry } from '../data/prices';
+import { ago, cheapestByUnit, knownStores, priceKey, priceLabel, priceSummary, pricesByKey, type PriceEntry } from '../data/prices';
+import { PriceHistorySheet } from './PriceHistorySheet';
 import { foodEmoji } from '../data/foodEmoji';
 import { FoodIcon } from './FoodIcon';
 import { ItemSheet } from './ItemSheet';
@@ -40,6 +41,9 @@ export function ShoppingList({
   const byKey = useMemo(() => pricesByKey(priceRows), [priceRows]);
   const stores = useMemo(() => knownStores(priceRows), [priceRows]);
   const lastPrice = (it: Item) => byKey.get(priceKey(it.name))?.[0];
+  const historyOf = (it: Item) => byKey.get(priceKey(it.name)) ?? [];
+  // The product whose price history is open (a tap on a row's price).
+  const [pricesOf, setPricesOf] = useState<Item | null>(null);
   const [text, setText] = useState('');
   const [editing, setEditing] = useState<{ item: Item; staple: boolean } | null>(null);
   const [undo, setUndo] = useState<{ item: Item; deleted: boolean; timer: number } | null>(null);
@@ -211,7 +215,7 @@ export function ShoppingList({
             <h2>{dept}</h2>
             <ul>
               {list.map((it) => (
-                <ItemRow key={it.id} item={it} last={lastPrice(it)} onToggle={() => toggle(it)} onEdit={() => setEditing({ item: it, staple: false })} onUrgency={(urgency) => updateItem(familyId, it.id, { urgency })} />
+                <ItemRow key={it.id} item={it} history={historyOf(it)} onToggle={() => toggle(it)} onEdit={() => setEditing({ item: it, staple: false })} onPrices={() => setPricesOf(it)} onUrgency={(urgency) => updateItem(familyId, it.id, { urgency })} />
               ))}
             </ul>
           </section>
@@ -250,7 +254,7 @@ export function ShoppingList({
               </div>
               <ul>
                 {bought.map((it) => (
-                  <ItemRow key={it.id} item={it} last={lastPrice(it)} onToggle={() => toggle(it)} onEdit={() => setEditing({ item: it, staple: false })} onUrgency={(urgency) => updateItem(familyId, it.id, { urgency })} />
+                  <ItemRow key={it.id} item={it} history={historyOf(it)} onToggle={() => toggle(it)} onEdit={() => setEditing({ item: it, staple: false })} onPrices={() => setPricesOf(it)} onUrgency={(urgency) => updateItem(familyId, it.id, { urgency })} />
                 ))}
               </ul>
             </>
@@ -266,6 +270,18 @@ export function ShoppingList({
           </div>
           <PaidHistory byKey={byKey} items={items ?? []} overrides={overrides} deptOrder={deptOrder} />
         </section>
+      )}
+
+      {pricesOf && (
+        <PriceHistorySheet
+          name={pricesOf.name}
+          history={historyOf(pricesOf)}
+          onEdit={() => {
+            setEditing({ item: pricesOf, staple: false });
+            setPricesOf(null);
+          }}
+          onClose={() => setPricesOf(null)}
+        />
       )}
 
       {page === 'staples' && items !== undefined && (
@@ -376,7 +392,9 @@ export function ShoppingList({
   );
 }
 
-function ItemRow({ item, last, onToggle, onEdit, onUrgency }: { item: Item; last?: PriceEntry; onToggle: () => void; onEdit: () => void; onUrgency: (u: Urgency) => void }) {
+function ItemRow({ item, history, onToggle, onEdit, onPrices, onUrgency }: { item: Item; history: PriceEntry[]; onToggle: () => void; onEdit: () => void; onPrices: () => void; onUrgency: (u: Urgency) => void }) {
+  const sum = priceSummary(history);
+  const last = sum?.last;
   const photo = useFamily().itemPhotos.get(item.id);
   const [zoom, setZoom] = useState(false);
   return (
@@ -418,13 +436,15 @@ function ItemRow({ item, last, onToggle, onEdit, onUrgency }: { item: Item; last
             <span
               className="price-tag"
               role="button"
-              aria-label={`מחיר אחרון ${priceLabel(last)}${last.store ? ` ב${last.store}` : ''}`}
+              aria-label={`מחיר אחרון ${priceLabel(last)}${last.store ? ` ב${last.store}` : ''}${sum.aboveCheapest ? `, יקר מהזול ששילמתם ${priceLabel(sum.cheapest)}` : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
-                onEdit();
+                onPrices();
               }}
             >
               {priceLabel(last, true)}
+              {/* The last price paid is above the cheapest one paid for this product. */}
+              {sum.aboveCheapest && <span className="price-up" aria-hidden="true">↑</span>}
             </span>
           )}
           {item.pending && <span className="pending-dot" title="ממתין לסנכרון" aria-label="ממתין לסנכרון" />}
