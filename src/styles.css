@@ -1082,6 +1082,16 @@ button .lock-mark, .primary .lock-mark { color: inherit; }
 .price-history li .link { min-height: 32px; padding: 0 4px; }
 .price-history li.cheapest strong { color: var(--accent); }
 .cheap-mark { font-size: 0.72rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; }
+/* The last price is above the cheapest paid: a small arrow by the price, and its history a tap away. */
+.price-tag .price-up { color: var(--warn); font-weight: 700; margin-inline-start: 2px; }
+.price-sheet .price-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.price-summary > div { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; display: grid; align-content: start; gap: 2px; text-align: center; }
+.price-summary dt { font-size: 0.78rem; color: var(--muted); }
+.price-summary dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.price-summary dd.muted { font-weight: 400; font-size: 0.78rem; }
+.price-summary .cheapest dd:not(.muted) { color: var(--accent); }
+.price-up-note { color: var(--warn); margin: 0; }
+.price-sheet .price-history { max-height: 40vh; overflow-y: auto; }
 .bought .section-head { justify-content: flex-start; gap: 4px; }
 .bought .section-head > :first-child { margin-inline-end: auto; }
 .sheet-title { font-size: 1.15rem; margin: 0; }
