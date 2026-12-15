@@ -5,13 +5,13 @@ import { reportWriteError } from './items';
 import { loadImage, renderPdf } from './schedules';
 
 export const TRIP_CATEGORIES = [
-  { id: 'flights', label: 'טיסות' },
-  { id: 'stay', label: 'לינה' },
-  { id: 'transport', label: 'רכב ותחבורה' },
-  { id: 'attractions', label: 'אטרקציות וכרטיסים' },
-  { id: 'insurance', label: 'ביטוח' },
-  { id: 'itinerary', label: 'מסלול' },
-  { id: 'other', label: 'אחר' },
+  { id: 'flights', label: 'טיסות', icon: '✈️' },
+  { id: 'stay', label: 'לינה', icon: '🏨' },
+  { id: 'transport', label: 'רכב ותחבורה', icon: '🚗' },
+  { id: 'attractions', label: 'אטרקציות וכרטיסים', icon: '🎟️' },
+  { id: 'insurance', label: 'ביטוח', icon: '🛡️' },
+  { id: 'itinerary', label: 'מסלול', icon: '🗺️' },
+  { id: 'other', label: 'אחר', icon: '📎' },
 ] as const;
 export type TripCategory = (typeof TRIP_CATEGORIES)[number]['id'];
 export const categoryLabel = (c: string) => TRIP_CATEGORIES.find((x) => x.id === c)?.label ?? 'אחר';

@@ -160,6 +160,7 @@ async function main() {
     await form.getByRole('button', { name: 'יצירת הטיול' }).click();
     await dad.page.locator('.trip-card', { hasText: 'יוון' }).waitFor();
     assert.match(await dad.page.locator('.trip-card').textContent(), /בעוד 12 ימים/);
+    assert.equal(await dad.page.locator('.cat-tile').count(), 7, 'the trip opens on a grid of 7 categories');
     await shot(dad, 'trip-page');
     await dad.page.getByRole('button', { name: '→ כל הטיולים' }).click();
     await dad.page.locator('.trip-row', { hasText: 'יוון' }).waitFor();
@@ -175,23 +176,28 @@ async function main() {
     step('Dad adds a boarding pass (PDF) and a budget (Excel)');
     await dad.page.locator('.trip-row', { hasText: 'יוון' }).click();
     const addDoc = async (file, title, category) => {
+      await openCat(dad, category);
       await dad.page.getByRole('button', { name: '+ הוספת מסמך' }).click();
       const sheet = dad.page.getByRole('dialog', { name: 'מסמך חדש' });
+      const picked = sheet.getByRole('group', { name: 'קטגוריה' }).getByRole('button', { pressed: true });
+      assert.equal((await picked.textContent()).trim().endsWith(category), true, 'the sheet opens on the category it was added from');
       await sheet.getByLabel('בחירת קובץ למסמך').setInputFiles(file);
       await sheet.getByLabel('שם המסמך').fill(title);
-      await sheet.getByRole('group', { name: 'קטגוריה' }).getByRole('button', { name: category }).click();
       if (title === 'כרטיס עלייה') await shot(dad, 'doc-add');
       await sheet.getByRole('button', { name: 'העלאה' }).click();
       await sheet.waitFor({ state: 'detached', timeout: 20000 });
+      await dad.page.locator('.trip-cat .trip-doc', { hasText: title }).waitFor();
+      if (title === 'תקציב') await shot(dad, 'trip-category');
+      await backToTrip(dad);
     };
     await addDoc(PDF, 'כרטיס עלייה', 'טיסות');
     await addDoc(XLSX, 'תקציב', 'אחר');
-    await dad.page.locator('.trip-cat', { hasText: 'טיסות' }).locator('.trip-doc', { hasText: 'כרטיס עלייה' }).waitFor();
-    await dad.page.locator('.trip-cat', { hasText: 'אחר' }).locator('.trip-doc', { hasText: 'תקציב' }).waitFor();
     await dad.page.locator('.trip-offline.ready').waitFor({ timeout: 20000 });
+    await dad.page.locator('.cat-tile', { hasText: 'טיסות' }).locator('.cat-count', { hasText: '1' }).waitFor();
+    await shot(dad, 'trip-grid');
+    await openCat(dad, 'טיסות');
     await dad.page.locator('.trip-doc img.doc-thumb').waitFor({ timeout: 15000 });
-    await shot(dad, 'trip-docs');
-    ok('both documents are in their categories, the PDF with its quick-look page');
+    ok('both documents are in their categories (with a count on the tile), the PDF with its quick-look page');
     await dad.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).click();
     const link = dad.page.getByRole('link', { name: 'פתיחת הקובץ המקורי' });
     await link.waitFor({ timeout: 15000 });
@@ -200,10 +206,12 @@ async function main() {
     await dad.page.locator('.doc-page img').waitFor();
     await shot(dad, 'doc-sheet');
     await dad.page.getByRole('dialog', { name: 'כרטיס עלייה' }).getByLabel('סגירה').click();
+    await backToTrip(dad);
     ok('the original file opens from its link; the quick look shows the page');
 
     step('Dad keeps a link to the live Google Sheets itinerary');
     const SHEET = 'https://docs.google.com/spreadsheets/d/abc123/edit';
+    await openCat(dad, 'מסלול');
     await dad.page.getByRole('button', { name: '+ הוספת מסמך' }).click();
     const add = dad.page.getByRole('dialog', { name: 'מסמך חדש' });
     await add.getByRole('radio', { name: /קישור/ }).click();
@@ -211,7 +219,7 @@ async function main() {
     assert.equal(await add.getByLabel('שם הקישור').inputValue(), 'מסלול הטיול', 'a Sheets link gets a ready title');
     await shot(dad, 'link-add');
     await add.getByRole('button', { name: 'שמירת הקישור' }).click();
-    const linkRow = (p) => p.page.locator('.trip-cat', { hasText: 'מסלול' }).getByRole('link', { name: /מסלול הטיול/ });
+    const linkRow = (p) => p.page.locator('.trip-cat').getByRole('link', { name: /מסלול הטיול/ });
     await linkRow(dad).waitFor();
     assert.equal(await linkRow(dad).getAttribute('href'), SHEET);
     assert.equal(await linkRow(dad).getAttribute('target'), '_blank');
@@ -223,14 +231,16 @@ async function main() {
     await editLink.getByLabel('שם הקישור').fill('מסלול יומי');
     await editLink.getByRole('button', { name: 'שמירה' }).click();
     await dad.page.getByRole('link', { name: /מסלול יומי/ }).waitFor();
+    await backToTrip(dad);
     ok('renamed');
 
     step('The daughter gets the documents, then opens them with no connection');
     await tile(kid).click();
     await kid.page.locator('.trip-row', { hasText: 'יוון' }).click();
     await kid.page.locator('.trip-offline.ready').waitFor({ timeout: 30000 });
-    await kid.page.locator('.trip-doc img.doc-thumb').waitFor({ timeout: 15000 });
+    await openCat(kid, 'מסלול');
     await kid.page.getByRole('link', { name: /מסלול יומי/ }).waitFor({ timeout: 15000 });
+    await backToTrip(kid);
     ok('saved on her phone too, and she has the itinerary link');
     await kid.page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15000 }).catch(async () => {
       await kid.page.reload();
@@ -241,6 +251,7 @@ async function main() {
     await home(kid);
     await tile(kid).click();
     await kid.page.locator('.trip-row', { hasText: 'יוון' }).click();
+    await openCat(kid, 'טיסות');
     await kid.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).click();
     await kid.page.locator('.doc-page img').waitFor({ timeout: 15000 });
     await shot(kid, 'offline-doc');
@@ -248,10 +259,13 @@ async function main() {
     const [pdfDl] = await Promise.all([kid.page.waitForEvent('download', { timeout: 10000 }), kid.page.getByRole('button', { name: 'פתיחת הקובץ המקורי' }).click()]);
     assert.equal(pdfDl.suggestedFilename(), 'boarding-pass.pdf');
     await kid.page.getByRole('dialog', { name: 'כרטיס עלייה' }).getByLabel('סגירה').click();
+    await backToTrip(kid);
+    await openCat(kid, 'אחר');
     await kid.page.locator('.trip-doc', { hasText: 'תקציב' }).click();
     const [xlsDl] = await Promise.all([kid.page.waitForEvent('download', { timeout: 10000 }), kid.page.getByRole('button', { name: 'פתיחת הקובץ המקורי' }).click()]);
     assert.equal(xlsDl.suggestedFilename(), 'budget.xlsx');
     await kid.page.getByRole('dialog', { name: 'תקציב' }).getByLabel('סגירה').click();
+    await backToTrip(kid);
     await kid.page.getByRole('button', { name: '→ כל הטיולים' }).click();
     await home(kid);
     await kid.context.setOffline(false);
@@ -309,6 +323,16 @@ async function main() {
   } finally {
     await browser.close();
   }
+}
+
+async function openCat(who, name) {
+  await who.page.locator('.cat-tile', { hasText: name }).click();
+  await who.page.locator('.cat-head', { hasText: name }).waitFor();
+}
+
+async function backToTrip(who) {
+  await who.page.locator('.trip-back').click();
+  await who.page.locator('.cat-grid').waitFor();
 }
 
 main().catch((e) => {
