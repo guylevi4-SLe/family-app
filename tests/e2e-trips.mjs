@@ -196,6 +196,9 @@ async function main() {
     await dad.page.locator('.trip-offline.ready').waitFor({ timeout: 20000 });
     await dad.page.locator('.cat-tile', { hasText: 'טיסות' }).locator('.cat-count', { hasText: '1' }).waitFor();
     await shot(dad, 'trip-grid');
+    await dad.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await dad.page.waitForTimeout(300);
+    await shot(dad, 'trip-grid-bottom');
     await openCat(dad, 'טיסות');
     await shot(dad, 'flights-groups');
     await openGroup(dad, 'טיסות להודו וחזרה');
@@ -284,7 +287,7 @@ async function main() {
     await dad.page.locator('.trip-doc', { hasText: 'המזוודה של גיא' }).getByText('1 מתוך').waitFor();
     await shot(dad, 'pack-menu');
     // Each list has its own color, and anyone can change it.
-    const colorOf = (name) => dad.page.locator('.trip-doc', { hasText: name }).locator('.pack-thumb').evaluate((e) => getComputedStyle(e).backgroundColor);
+    const colorOf = (name) => dad.page.locator('.trip-doc', { hasText: name }).locator('.pack-thumb').evaluate((e) => getComputedStyle(e).borderTopColor);
     assert.notEqual(await colorOf('המזוודה של גיא'), await colorOf('המזוודה של רומי'), 'two lists, two colors');
     await dad.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).click();
     await dad.page.locator('.list-hero').getByRole('button', { name: 'אפשרויות' }).click();

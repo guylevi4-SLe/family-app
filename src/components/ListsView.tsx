@@ -553,6 +553,7 @@ export function ListDetail({
   backLabel = 'כל הרשימות',
   color,
   colors,
+  picture,
 }: {
   list: FamilyList;
   entries: ListEntry[];
@@ -561,6 +562,8 @@ export function ListDetail({
   /** A suitcase list's color, and the colors to choose from (suitcase lists only). */
   color?: string;
   colors?: readonly { name: string; value: string }[];
+  /** A fixed picture in place of the changeable icon (a suitcase list's suitcase). */
+  picture?: string;
 }) {
   const { familyId } = useFamily();
   const [text, setText] = useState('');
@@ -672,7 +675,11 @@ export function ListDetail({
       </div>
 
       <div className={color ? 'list-hero tinted' : 'list-hero'} style={color ? ({ '--list-color': color } as CSSProperties) : undefined}>
-        <IconButton value={list.emoji} open={picking} setOpen={setPicking} onPick={(v) => updateList(familyId, list.id, { emoji: v })} />
+        {picture ? (
+          <span className="list-emoji list-picture" aria-hidden="true"><img src={picture} alt="" /></span>
+        ) : (
+          <IconButton value={list.emoji} open={picking} setOpen={setPicking} onPick={(v) => updateList(familyId, list.id, { emoji: v })} />
+        )}
         <div className="list-hero-main">
           {renaming !== null ? (
             <form
