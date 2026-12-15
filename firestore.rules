@@ -403,6 +403,26 @@ service cloud.firestore {
           && data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'other'];
         allow delete: if isMember(fid);
       }
+      // A link kept with a trip (e.g. a live Google Sheets itinerary): https only.
+      match /tripLinks/{linkId} {
+        function validLink() {
+          return data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'other']
+            && shortString(data().title, 60) && data().title.size() > 0
+            && shortString(data().url, 1000) && data().url.matches('^https://[^ ]+$');
+        }
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && onlyKeys(['tripId', 'category', 'title', 'url', 'createdBy', 'createdAt'])
+          && shortString(data().tripId, 64)
+          && exists(/databases/$(database)/documents/families/$(fid)/trips/$(data().tripId))
+          && validLink()
+          && data().createdBy == me()
+          && data().createdAt == request.time;
+        allow update: if isMember(fid)
+          && changedKeys().hasOnly(['category', 'title', 'url'])
+          && validLink();
+        allow delete: if isMember(fid);
+      }
       // A document's quick-look page (a JPEG), named <docId>_<n>; added or removed, never edited.
       match /tripPages/{pageId} {
         allow read: if isMember(fid);

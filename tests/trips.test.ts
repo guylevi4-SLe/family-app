@@ -27,3 +27,21 @@ describe('trips', () => {
     expect(validTrip({ title: 'x', destination: '', startDate: '2027-01-03', endDate: '2027-01-03' })).toBe(true);
   });
 });
+
+import { cleanUrl, linkKind, titleFromUrl } from '../src/data/tripLinks';
+
+describe('trip links', () => {
+  it('keeps https addresses, adds https to a bare one, refuses the rest', () => {
+    expect(cleanUrl(' https://docs.google.com/spreadsheets/d/abc/edit ')).toBe('https://docs.google.com/spreadsheets/d/abc/edit');
+    expect(cleanUrl('www.booking.com/hotel')).toBe('https://www.booking.com/hotel');
+    expect(cleanUrl('http://example.com')).toBeNull();
+    expect(cleanUrl('javascript:alert(1)')).toBeNull();
+    expect(cleanUrl('מסלול')).toBeNull();
+  });
+  it('names Google files by kind', () => {
+    expect(linkKind('https://docs.google.com/spreadsheets/d/abc/edit')).toBe('גוגל שיטס');
+    expect(linkKind('https://drive.google.com/file/d/x')).toBe('גוגל דרייב');
+    expect(linkKind('https://www.booking.com/x')).toBe('booking.com');
+    expect(titleFromUrl('https://docs.google.com/spreadsheets/d/abc')).toBe('מסלול הטיול');
+  });
+});

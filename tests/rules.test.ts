@@ -693,6 +693,26 @@ describe('trip documents', () => {
   });
 });
 
+describe('trip links', () => {
+  it('family members keep https links with a trip; other families cannot', async () => {
+    await setDoc(doc(db('dad'), 'families', 'levi', 'trips', 't1'), { title: 'יוון', destination: '', startDate: '2027-01-03', endDate: '2027-01-10', createdBy: 'dad', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'dad' });
+    const L = { tripId: 't1', category: 'itinerary', title: 'מסלול הטיול', url: 'https://docs.google.com/spreadsheets/d/abc/edit', createdBy: 'dad', createdAt: serverTimestamp() };
+    const ref = (who: Who, id = 'l1') => doc(db(who), 'families', 'levi', 'tripLinks', id);
+    await assertSucceeds(setDoc(ref('dad'), L));
+    await assertFails(setDoc(ref('dad', 'l2'), { ...L, url: 'javascript:alert(1)' }));
+    await assertFails(setDoc(ref('dad', 'l2'), { ...L, url: 'http://example.com' }));
+    await assertFails(setDoc(ref('dad', 'l2'), { ...L, tripId: 'nope' }));
+    await assertFails(setDoc(ref('dad', 'l2'), { ...L, createdBy: 'daughter' }));
+    await assertSucceeds(updateDoc(ref('dad'), { title: 'מסלול', url: 'https://example.com/plan' }));
+    await assertFails(updateDoc(ref('dad'), { tripId: 'other' }));
+    await assertFails(getDoc(ref('neighbor')));
+    await assertFails(setDoc(ref('neighbor', 'l3'), { ...L, createdBy: 'neighbor' }));
+    await assertFails(updateDoc(ref('neighbor'), { title: 'x' }));
+    await assertFails(deleteDoc(ref('neighbor')));
+    await assertSucceeds(deleteDoc(ref('dad')));
+  });
+});
+
 describe('notification devices', () => {
   it('only the owner registers or reads their phones', async () => {
     const d = { token: 'fcm-token', platform: 'ios', createdAt: serverTimestamp() };

@@ -23,6 +23,7 @@ import { noteFilesQuery, privateNotesQuery, type FamilyList, type ListEntry, typ
 import type { Birthday } from './birthdays';
 import type { Trip } from './trips';
 import { tripPagesQuery, type TripDoc, type TripPage } from './tripDocs';
+import type { TripLink } from './tripLinks';
 import type { Schedule } from './schedules';
 import type { Invite, JoinRequest, Member } from './family';
 
@@ -256,6 +257,15 @@ export function useTripDocs(fid: string) {
     `tripDocs/${fid}`,
     () => collection(db, 'families', fid, 'tripDocs'),
     (id, d, pending) => ({ id, ...(d as Omit<TripDoc, 'id' | 'pending'>), pending }),
+  );
+}
+
+/** Every trip's links (a live Google Sheets itinerary and the like). */
+export function useTripLinks(fid: string) {
+  return useQuery<TripLink>(
+    `tripLinks/${fid}`,
+    () => collection(db, 'families', fid, 'tripLinks'),
+    (id, d, pending) => ({ id, ...(d as Omit<TripLink, 'id' | 'pending'>), pending }),
   );
 }
 
