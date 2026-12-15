@@ -1,5 +1,4 @@
 import type { Item } from '../data/items';
-import type { Task } from '../data/tasks';
 import type { ReactNode } from 'react';
 import { dayLabel, expandEvents, lastDay, isoDate, type FamilyEvent } from '../data/events';
 import { useFamily } from './FamilyContext';
@@ -10,10 +9,11 @@ import type { FamilyList } from '../data/lists';
 import { birthdaysBetween, type Birthday } from '../data/birthdays';
 import { Cake } from 'lucide-react';
 import { InlineIcon } from './ChatIcons';
+import { splitTrips, tripWhen, type Trip } from '../data/trips';
 
 export function Dashboard({
   items,
-  tasks,
+  trips,
   events,
   schedules,
   lists,
@@ -24,7 +24,7 @@ export function Dashboard({
   openList,
 }: {
   items: Item[] | undefined;
-  tasks: Task[] | undefined;
+  trips: Trip[] | undefined;
   events: FamilyEvent[] | undefined;
   schedules: Schedule[] | undefined;
   lists: FamilyList[] | undefined;
@@ -37,8 +37,8 @@ export function Dashboard({
 }) {
   const { me, members } = useFamily();
   const toBuy = (items ?? []).filter((i) => !i.deleted && !i.checked);
-  const open = (tasks ?? []).filter((t) => !t.deleted && !t.done);
-  const mine = open.filter((t) => t.assignee === me.id);
+  // The trip under way, or the next one ahead.
+  const nextTrip = splitTrips(trips ?? []).ahead[0];
   const today = isoDate(new Date());
   const inTwoMonths = new Date();
   inTwoMonths.setDate(inTwoMonths.getDate() + 62);
@@ -77,8 +77,9 @@ export function Dashboard({
           onClick={() => go('shop')}
           action={{ label: toBuy.length ? `לרשימה (${toBuy.length})` : 'לרשימה', onClick: () => go('list') }}
         />
-        <Tile icon="tasks" title="משימות" count={open.length} onClick={() => go('tasks')}>
-          {open.length === 0 ? 'אין משימות פתוחות' : mine.length > 0 ? `${mine.length} שלך` : `${open.length} פתוחות`}
+        {/* Trips took the tasks' square; the tasks live in the calendar. */}
+        <Tile icon="plane" title="טיולים" onClick={() => go('trips')}>
+          {trips === undefined ? '' : nextTrip ? `${nextTrip.title}: ${tripWhen(nextTrip)}` : 'אין טיולים קרובים'}
         </Tile>
         <Tile className="schedule-tile" icon="book" title="מערכת שעות" onClick={() => openSchedule(shown?.id ?? me.id)}>
           {schedules === undefined ? '' : 'לחיצה לצפייה / העלאה'}

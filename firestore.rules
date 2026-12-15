@@ -364,6 +364,58 @@ service cloud.firestore {
         allow delete: if isMember(fid);
       }
 
+      // ---------- trips abroad (their documents come later) ----------
+      match /trips/{tripId} {
+        function isoDay(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid)
+          && onlyKeys(['title', 'destination', 'startDate', 'endDate', 'createdBy', 'createdAt', 'updatedAt', 'updatedBy'])
+          && shortString(data().title, 60) && data().title.size() > 0
+          && shortString(data().destination, 60)
+          && isoDay(data().startDate) && isoDay(data().endDate)
+          && data().endDate >= data().startDate
+          && (resource == null ? data().createdBy == me() : data().get('createdBy', '') == resource.data.get('createdBy', ''))
+          && data().updatedBy == me();
+        allow delete: if isMember(fid);
+      }
+
+      // A trip's document: its details here, the original file in file storage under the
+      // same family and trip. Only the title and category change later.
+      match /tripDocs/{docId} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && onlyKeys(['tripId', 'category', 'title', 'fileName', 'path', 'contentType', 'size', 'pages', 'createdBy', 'createdAt'])
+          && shortString(data().tripId, 64)
+          && exists(/databases/$(database)/documents/families/$(fid)/trips/$(data().tripId))
+          && data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'other']
+          && shortString(data().title, 60) && data().title.size() > 0
+          && shortString(data().fileName, 120)
+          && shortString(data().path, 300)
+          && data().path.matches('^families/' + fid + '/trips/' + data().tripId + '/' + docId + '/[^/]+$')
+          && shortString(data().contentType, 100)
+          && data().size is int && data().size > 0 && data().size <= 20 * 1024 * 1024
+          && data().pages is int && data().pages >= 0 && data().pages <= 10
+          && data().createdBy == me()
+          && data().createdAt == request.time;
+        allow update: if isMember(fid)
+          && changedKeys().hasOnly(['title', 'category'])
+          && shortString(data().title, 60) && data().title.size() > 0
+          && data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'other'];
+        allow delete: if isMember(fid);
+      }
+      // A document's quick-look page (a JPEG), named <docId>_<n>; added or removed, never edited.
+      match /tripPages/{pageId} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && onlyKeys(['tripId', 'docId', 'n', 'image'])
+          && data().n is int && data().n >= 0
+          && pageId == data().docId + '_' + string(data().n)
+          && get(/databases/$(database)/documents/families/$(fid)/tripDocs/$(data().docId)).data.tripId == data().tripId
+          && data().n < get(/databases/$(database)/documents/families/$(fid)/tripDocs/$(data().docId)).data.pages
+          && shortString(data().image, 950000) && data().image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$');
+        allow delete: if isMember(fid);
+      }
+
       // ---------- weekly timetables: one image per member ----------
       match /schedules/{uid} {
         allow read: if isMember(fid);

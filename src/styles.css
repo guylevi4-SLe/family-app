@@ -1322,3 +1322,33 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .emoji-choices button,
 :root[data-palette] .emoji-choices button { min-height: 40px; padding: 0; font-size: 22px; background: none; border: 1px solid transparent; box-shadow: none; }
 .emoji-choices button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- trips ---------- */
+.trips-page { display: grid; gap: 12px; align-content: start; padding-top: 12px; }
+.trip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.trip-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 64px; border-radius: 16px; background: var(--surface); text-align: start; }
+.trip-row.now { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.trip-list.past .trip-row { opacity: 0.75; }
+.past-toggle { justify-self: start; }
+.trip-page { display: grid; gap: 12px; }
+.trip-back { justify-self: start; }
+.trip-card { display: grid; gap: 4px; }
+.trip-card h2 { margin: 0; display: flex; align-items: center; }
+.trip-soon { margin: 0; font-size: 0.92rem; }
+.trip-form { display: grid; gap: 12px; }
+.trip-date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.trip-date-row input { width: 100%; }
+.trip-offline { margin: 0; font-size: 0.9rem; }
+.trip-offline.ready { color: var(--accent); }
+.trip-cat h3 { margin: 4px 0 8px; font-size: 1rem; color: var(--muted); }
+.trip-docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.trip-doc { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 10px; min-height: 64px; border-radius: 16px; background: var(--surface); text-align: start; }
+.doc-thumb { flex: none; width: 48px; height: 48px; border-radius: 10px; object-fit: cover; object-position: top; background: #fff; border: 1px solid var(--line); }
+.doc-kind { display: grid; place-items: center; align-content: center; gap: 2px; color: var(--accent); background: var(--accent-soft); font-size: 0.66rem; }
+.doc-sheet { gap: 12px; }
+.doc-pages { display: grid; gap: 10px; }
+.doc-page { padding: 0; border-radius: 12px; overflow: hidden; background: #fff; }
+.doc-page img { display: block; width: 100%; height: auto; }
+.primary-link { text-align: center; }
+.pick-file { min-height: 56px; border-style: dashed; overflow-wrap: anywhere; }
+.button-link.primary-link { min-height: 48px; background: var(--grad); border-color: transparent; color: var(--accent-ink); font-weight: 700; text-decoration: none; }

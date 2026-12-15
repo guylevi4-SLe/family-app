@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Trip documents: families/{familyId}/trips/{tripId}/{docId}/{file name}.
+// Only members of that family (a member document in Firestore) may read,
+// add or remove them. A file is added once and never overwritten.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /families/{fid}/trips/{tripId}/{docId}/{name} {
+      function isMember() {
+        return request.auth != null
+          && firestore.exists(/databases/(default)/documents/families/$(fid)/members/$(request.auth.uid));
+      }
+      allow read, delete: if isMember();
+      allow create: if isMember()
+        && resource == null
+        && request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|image/[a-z0-9.+-]+|application/vnd[.]openxmlformats-officedocument[.](spreadsheetml[.]sheet|wordprocessingml[.]document)|application/vnd[.]ms-excel|application/msword|text/csv|text/plain');
+      allow update: if false;
+    }
+  }
+}
