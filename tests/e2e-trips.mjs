@@ -160,7 +160,7 @@ async function main() {
     await form.getByRole('button', { name: 'יצירת הטיול' }).click();
     await dad.page.locator('.trip-card', { hasText: 'יוון' }).waitFor();
     assert.match(await dad.page.locator('.trip-card').textContent(), /בעוד 12 ימים/);
-    assert.equal(await dad.page.locator('.cat-tile').count(), 7, 'the trip opens on a grid of 7 categories');
+    assert.equal(await dad.page.locator('.cat-tile').count(), 8, 'the trip opens on a grid of 7 categories and the suitcase');
     await shot(dad, 'trip-page');
     await dad.page.getByRole('button', { name: '→ כל הטיולים' }).click();
     await dad.page.locator('.trip-row', { hasText: 'יוון' }).waitFor();
@@ -253,6 +253,48 @@ async function main() {
     await backToTrip(dad);
     ok('renamed');
 
+    step('Suitcase lists: each starts from the ready list, and all show together');
+    await dad.page.locator('.cat-tile', { hasText: 'במזוודה' }).click();
+    const newPack = async (name) => {
+      await dad.page.getByRole('button', { name: '+ רשימה חדשה' }).click();
+      await dad.page.getByLabel('שם הרשימה').fill(name);
+      await dad.page.getByRole('button', { name: 'יצירת הרשימה' }).click();
+      await dad.page.locator('.entry', { hasText: 'דרכון' }).waitFor();
+    };
+    await newPack('המזוודה של גיא');
+    assert.ok((await dad.page.locator('.entry').count()) >= 20, 'the ready list is there');
+    await dad.page.locator('.entry', { hasText: 'דרכון' }).getByRole('button').first().click();
+    await dad.page.getByLabel('הוספת שורות').fill('משקפי שמש');
+    await dad.page.getByRole('button', { name: 'הוספה לרשימה' }).click();
+    await dad.page.locator('.entry', { hasText: 'משקפי שמש' }).waitFor();
+    await dad.page.getByRole('button', { name: 'עריכת בגד ים' }).click();
+    await dad.page.getByRole('button', { name: 'מחיקה', exact: true }).click();
+    await dad.page.locator('.entry', { hasText: 'בגד ים' }).waitFor({ state: 'detached' });
+    await shot(dad, 'pack-list');
+    await dad.page.getByRole('button', { name: '→ במזוודה' }).click();
+    await newPack('המזוודה של רומי');
+    await dad.page.getByRole('button', { name: '→ במזוודה' }).click();
+    await dad.page.locator('.trip-doc', { hasText: 'המזוודה של גיא' }).getByText('1 מתוך').waitFor();
+    await shot(dad, 'pack-menu');
+    await dad.page.getByRole('button', { name: 'כל המזוודות ברשימה אחת' }).click();
+    const guy = dad.page.getByRole('region', { name: 'המזוודה של גיא' });
+    await guy.locator('.entry', { hasText: 'משקפי שמש' }).waitFor();
+    assert.equal(await guy.locator('.entry', { hasText: 'בגד ים' }).count(), 0, 'removed only from Guy\'s list');
+    await dad.page.getByRole('region', { name: 'המזוודה של רומי' }).locator('.entry', { hasText: 'בגד ים' }).waitFor();
+    assert.equal(await guy.locator('.entry.checked', { hasText: 'דרכון' }).count(), 1, 'the passport shows as packed');
+    await shot(dad, 'pack-all');
+    await backToTrip(dad);
+    await dad.page.locator('.cat-tile', { hasText: 'במזוודה' }).locator('.cat-count', { hasText: '2' }).waitFor();
+    ok('two lists from the ready list, edited apart, shown together under their names');
+    await dad.page.getByRole('navigation').getByRole('button', { name: 'פתקים' }).click();
+    await openSection(dad.page, 'רשימות');
+    await dad.page.waitForTimeout(500);
+    assert.equal(await dad.page.getByText('המזוודה של גיא').count(), 0, 'suitcase lists stay inside the trip, not among the notes');
+    await home(dad);
+    await tile(dad).click();
+    await dad.page.locator('.trip-row', { hasText: 'יוון' }).click();
+    ok('they do not show among the family notes and lists');
+
     step('The daughter gets the documents, then opens them with no connection');
     await tile(kid).click();
     await kid.page.locator('.trip-row', { hasText: 'יוון' }).click();
@@ -260,6 +302,9 @@ async function main() {
     await openCat(kid, 'מסלול');
     await kid.page.getByRole('link', { name: /מסלול יומי/ }).waitFor({ timeout: 15000 });
     await backToTrip(kid);
+    await kid.page.locator('.cat-tile', { hasText: 'במזוודה' }).click();
+    await kid.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).waitFor({ timeout: 15000 });
+    await kid.page.locator('.trip-back').click();
     ok('saved on her phone too, and she has the itinerary link');
     await kid.page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15000 }).catch(async () => {
       await kid.page.reload();
@@ -306,7 +351,14 @@ async function main() {
     await edit.getByLabel('יעד (לא חובה)').fill('כרתים');
     await edit.getByRole('button', { name: 'שמירה' }).click();
     await kid.page.locator('.trip-card', { hasText: 'כרתים' }).waitFor();
-    ok('offline edit shows at once on her phone');
+    // She also packs her passport, offline, in her suitcase list.
+    await kid.page.locator('.cat-tile', { hasText: 'במזוודה' }).click();
+    await kid.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).click();
+    await kid.page.locator('.entry', { hasText: 'דרכון' }).getByRole('button').first().click();
+    await kid.page.locator('.entry.checked', { hasText: 'דרכון' }).waitFor();
+    await kid.page.getByRole('button', { name: '→ במזוודה' }).click();
+    await kid.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).getByText('1 מתוך').waitFor();
+    ok('offline edit shows at once on her phone (destination and packing)');
     await kid.page.reload();
     await kid.page.getByRole('navigation').getByRole('button', { name: 'בית' }).waitFor({ timeout: 15000 });
     await home(kid);
@@ -317,7 +369,11 @@ async function main() {
     assert.equal(await dad.page.locator('.trip-card, .trip-row', { hasText: 'כרתים' }).count(), 0, 'Dad does not see it while she is offline');
     await kid.context.setOffline(false);
     await dad.page.locator('.trip-card, .trip-row', { hasText: 'כרתים' }).first().waitFor({ timeout: 20000 });
-    ok('after reconnecting, Dad sees the new destination');
+    await dad.page.locator('.trip-card', { hasText: 'כרתים' }).waitFor();
+    await dad.page.locator('.cat-tile', { hasText: 'במזוודה' }).click();
+    await dad.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).getByText('1 מתוך').waitFor({ timeout: 20000 });
+    await dad.page.locator('.trip-back').click();
+    ok('after reconnecting, Dad sees the new destination and what she packed');
 
     step('Tasks are still in the calendar');
     await planner(dad.page, 'tasks');

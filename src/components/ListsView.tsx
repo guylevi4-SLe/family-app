@@ -546,14 +546,16 @@ function QuickNote({ onDone }: { onDone: () => void }) {
   );
 }
 
-function ListDetail({
+export function ListDetail({
   list,
   entries,
   onBack,
+  backLabel = 'כל הרשימות',
 }: {
   list: FamilyList;
   entries: ListEntry[];
   onBack: () => void;
+  backLabel?: string;
 }) {
   const { familyId } = useFamily();
   const [text, setText] = useState('');
@@ -648,7 +650,7 @@ function ListDetail({
   return (
     <>
       <div className="detail-top">
-        <button className="link back" onClick={() => { add(); onBack(); }}>→ כל הרשימות</button>
+        <button className="link back" onClick={() => { add(); onBack(); }}>→ {backLabel}</button>
         <button
           type="button"
           className="link lib-edit"

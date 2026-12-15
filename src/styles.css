@@ -1374,3 +1374,7 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .trip-group { display: grid; gap: 8px; }
 .trip-group h3 { margin: 6px 0 0; font-size: 1rem; color: var(--muted); }
 .group-pick { display: grid; gap: 8px; }
+.pack-thumb { font-size: 1.6rem; }
+.pack-all { display: grid; gap: 4px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.pack-all h3 { margin: 0 0 4px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 1.1rem; }
+.pack-all h3 .muted { font-size: 0.85rem; font-weight: 400; }
