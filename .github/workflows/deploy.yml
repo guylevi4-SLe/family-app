@@ -47,7 +47,7 @@ jobs:
       - run: npm ci
         working-directory: functions
       - run: npm run build
-      - name: Deploy hosting, security rules and notification function
+      - name: Deploy hosting, security rules (database and files) and notification function
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
@@ -57,5 +57,5 @@ jobs:
           fi
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx firebase deploy --only hosting,firestore:rules,functions --project family-app-7ceae --non-interactive --force
+          npx firebase deploy --only hosting,firestore:rules,storage,functions --project family-app-7ceae --non-interactive --force
           rm -f "$RUNNER_TEMP/sa.json"

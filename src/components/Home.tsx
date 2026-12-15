@@ -1,6 +1,6 @@
 import { BrandLogo } from './BrandLogo';
 import { useEffect, useMemo, useState } from 'react';
-import { useComments, useTargetComments, useItemPhotos, useDoc, useEvents, useItems, useMembers, useOnline, usePendingRequests, useSchedules, useTasks, useLists, useListEntries, useBirthdays, usePrivateNotes, useTrips } from '../data/hooks';
+import { useComments, useTargetComments, useItemPhotos, useDoc, useEvents, useItems, useMembers, useOnline, usePendingRequests, useSchedules, useTasks, useLists, useListEntries, useBirthdays, usePrivateNotes, useTrips, useTripDocs } from '../data/hooks';
 import type { Member } from '../data/family';
 import { commentKey, type TargetType } from '../data/comments';
 import { ShoppingList, type ShopPage } from './ShoppingList';
@@ -12,7 +12,9 @@ import { ChatView } from './ChatView';
 import { ScheduleSheet } from './ScheduleSheet';
 import { ListsView } from './ListsView';
 import { BirthdaysSheet } from './BirthdaysSheet';
-import { TripsView } from './TripsView';
+import { TripPrefetch, TripsView } from './TripsView';
+import { daysUntil } from '../data/birthdays';
+import { splitTrips } from '../data/trips';
 import { ErrorBoundary } from './ErrorBoundary';
 import { defaultScheduleUid } from '../data/schedules';
 import { Icon, type IconName } from './Icon';
@@ -77,6 +79,9 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
   const [noteFolder, setNoteFolder] = useState<string | null>(null);
   const birthdays = useBirthdays(familyId);
   const trips = useTrips(familyId);
+  const tripDocs = useTripDocs(familyId);
+  // A trip under way, or starting within a week, is kept on this phone for use without a connection.
+  const soonTrips = useMemo(() => splitTrips(trips ?? []).ahead.filter((t) => daysUntil(t.startDate) <= 7), [trips]);
   const [tripId, setTripId] = useState<string | null>(null);
   // undefined: closed; null: the whole book; an id: that birthday.
   const [birthdayOpen, setBirthdayOpen] = useState<string | null | undefined>(undefined);
@@ -290,10 +295,12 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
             <CalendarView events={events} tasks={tasks} birthdays={birthdays} openBirthdays={(id, newOn) => { setBirthdayNew(newOn); setBirthdayOpen(id); }} tasksOpen={tasksOpen} setTasksOpen={setTasksOpen} openSchedule={() => setScheduleFor(defaultScheduleUid(schedules, (members ?? []).map((m) => m.id), me.id))} />
           </main>
         )}
-        {view === 'trips' && <TripsView trips={trips} openId={tripId} setOpenId={setTripId} />}
+        {view === 'trips' && <TripsView trips={trips} docs={tripDocs} openId={tripId} setOpenId={setTripId} />}
         {view === 'lists' && <ListsView lists={lists} entries={listEntries} openId={listId} setOpenId={setListId} folder={noteFolder} setFolder={setNoteFolder} />}
         {view === 'chat' && <ChatView comments={comments} hasOlder={(comments?.length ?? 0) >= chatSize} showOlder={() => setChatSize((n) => n + CHAT_PAGE)} items={items} tasks={tasks} events={events} lists={lists} listEntries={listEntries} go={go} openList={(id) => { setListId(id); setView('lists'); }} />}
         </ErrorBoundary>
+
+        {view !== 'trips' && soonTrips.map((t) => <TripPrefetch key={t.id} trip={t} docs={(tripDocs ?? []).filter((d) => d.tripId === t.id)} />)}
 
         <nav className="bottom-nav" aria-label="ניווט">
           {VIEWS.map((v) => (

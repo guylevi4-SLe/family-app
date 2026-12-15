@@ -57,13 +57,13 @@ export async function scheduleImage(file: File): Promise<string> {
   throw new Error('schedule too large');
 }
 
-async function renderPdf(file: File): Promise<HTMLCanvasElement[]> {
+export async function renderPdf(file: File | Blob, maxPages = MAX_PAGES): Promise<HTMLCanvasElement[]> {
   const pdfjs = await import('pdfjs-dist');
   const worker = await import('pdfjs-dist/build/pdf.worker.min.js?url');
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const out: HTMLCanvasElement[] = [];
-  for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGES); n++) {
+  for (let n = 1; n <= Math.min(pdf.numPages, maxPages); n++) {
     const page = await pdf.getPage(n);
     const base = page.getViewport({ scale: 1 });
     const viewport = page.getViewport({ scale: Math.min(3, 1600 / base.width) });
@@ -76,7 +76,7 @@ async function renderPdf(file: File): Promise<HTMLCanvasElement[]> {
   return out;
 }
 
-async function loadImage(file: File): Promise<HTMLCanvasElement> {
+export async function loadImage(file: File | Blob): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.src = url;

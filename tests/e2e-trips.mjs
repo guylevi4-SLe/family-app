@@ -3,6 +3,34 @@
 // Run like tests/run-e2e.sh does, with this file in place of e2e-offline-sync.mjs.
 import { chromium, devices } from 'playwright';
 import assert from 'node:assert/strict';
+import { writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+/** A one-page PDF with a line of text, built by hand (offsets counted for the xref table). */
+function tinyPdf(text) {
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    null,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  const stream = `BT /F1 24 Tf 30 100 Td (${text}) Tj ET`;
+  objs[3] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  let out = '%PDF-1.4\n';
+  const offsets = [];
+  objs.forEach((o, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+const dir = mkdtempSync(join(tmpdir(), 'trip-docs-'));
+const PDF = join(dir, 'boarding-pass.pdf');
+const XLSX = join(dir, 'budget.xlsx');
+writeFileSync(PDF, tinyPdf('BOARDING PASS LY541'));
+writeFileSync(XLSX, Buffer.from('PK fake spreadsheet bytes'));
 
 const BASE = process.env.APP_URL ?? 'http://localhost:4173';
 const executablePath = process.env.CHROMIUM_PATH || undefined;
@@ -144,6 +172,67 @@ async function main() {
     await shot(kid, 'home-trip');
     ok('synced to the second phone');
 
+    step('Dad adds a boarding pass (PDF) and a budget (Excel)');
+    await dad.page.locator('.trip-row', { hasText: 'יוון' }).click();
+    const addDoc = async (file, title, category) => {
+      await dad.page.getByRole('button', { name: '+ הוספת מסמך' }).click();
+      const sheet = dad.page.getByRole('dialog', { name: 'מסמך חדש' });
+      await sheet.getByLabel('בחירת קובץ למסמך').setInputFiles(file);
+      await sheet.getByLabel('שם המסמך').fill(title);
+      await sheet.getByRole('group', { name: 'קטגוריה' }).getByRole('button', { name: category }).click();
+      if (title === 'כרטיס עלייה') await shot(dad, 'doc-add');
+      await sheet.getByRole('button', { name: 'העלאה' }).click();
+      await sheet.waitFor({ state: 'detached', timeout: 20000 });
+    };
+    await addDoc(PDF, 'כרטיס עלייה', 'טיסות');
+    await addDoc(XLSX, 'תקציב', 'אחר');
+    await dad.page.locator('.trip-cat', { hasText: 'טיסות' }).locator('.trip-doc', { hasText: 'כרטיס עלייה' }).waitFor();
+    await dad.page.locator('.trip-cat', { hasText: 'אחר' }).locator('.trip-doc', { hasText: 'תקציב' }).waitFor();
+    await dad.page.locator('.trip-offline.ready').waitFor({ timeout: 20000 });
+    await dad.page.locator('.trip-doc img.doc-thumb').waitFor({ timeout: 15000 });
+    await shot(dad, 'trip-docs');
+    ok('both documents are in their categories, the PDF with its quick-look page');
+    await dad.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).click();
+    const link = dad.page.getByRole('link', { name: 'פתיחת הקובץ המקורי' });
+    await link.waitFor({ timeout: 15000 });
+    const pdfBytes = await dad.page.evaluate(async (u) => (await (await fetch(u)).text()).slice(0, 8), await link.getAttribute('href'));
+    assert.equal(pdfBytes, '%PDF-1.4', 'the link opens the original PDF itself');
+    await dad.page.locator('.doc-page img').waitFor();
+    await shot(dad, 'doc-sheet');
+    await dad.page.getByRole('dialog', { name: 'כרטיס עלייה' }).getByLabel('סגירה').click();
+    ok('the original file opens from its link; the quick look shows the page');
+
+    step('The daughter gets the documents, then opens them with no connection');
+    await tile(kid).click();
+    await kid.page.locator('.trip-row', { hasText: 'יוון' }).click();
+    await kid.page.locator('.trip-offline.ready').waitFor({ timeout: 30000 });
+    await kid.page.locator('.trip-doc img.doc-thumb').waitFor({ timeout: 15000 });
+    ok('saved on her phone too');
+    await kid.page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15000 }).catch(async () => {
+      await kid.page.reload();
+      await kid.page.waitForFunction(() => navigator.serviceWorker?.controller != null);
+    });
+    await kid.context.setOffline(true);
+    await kid.page.reload();
+    await home(kid);
+    await tile(kid).click();
+    await kid.page.locator('.trip-row', { hasText: 'יוון' }).click();
+    await kid.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).click();
+    await kid.page.locator('.doc-page img').waitFor({ timeout: 15000 });
+    await shot(kid, 'offline-doc');
+    ok('offline after a restart: the boarding pass page shows');
+    const [pdfDl] = await Promise.all([kid.page.waitForEvent('download', { timeout: 10000 }), kid.page.getByRole('button', { name: 'פתיחת הקובץ המקורי' }).click()]);
+    assert.equal(pdfDl.suggestedFilename(), 'boarding-pass.pdf');
+    await kid.page.getByRole('dialog', { name: 'כרטיס עלייה' }).getByLabel('סגירה').click();
+    await kid.page.locator('.trip-doc', { hasText: 'תקציב' }).click();
+    const [xlsDl] = await Promise.all([kid.page.waitForEvent('download', { timeout: 10000 }), kid.page.getByRole('button', { name: 'פתיחת הקובץ המקורי' }).click()]);
+    assert.equal(xlsDl.suggestedFilename(), 'budget.xlsx');
+    await kid.page.getByRole('dialog', { name: 'תקציב' }).getByLabel('סגירה').click();
+    await kid.page.getByRole('button', { name: '→ כל הטיולים' }).click();
+    await home(kid);
+    await kid.context.setOffline(false);
+    ok('offline: both originals (PDF and Excel) open from the phone');
+
     step('The daughter, offline, changes the destination; Dad sees it after she reconnects');
     // The app itself must be installed on the phone (service worker) to open offline after a restart.
     await kid.page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15000 }).catch(async () => {
@@ -167,9 +256,9 @@ async function main() {
     await kid.page.locator('.trip-row', { hasText: 'כרתים' }).waitFor({ timeout: 15000 });
     ok('offline: the trip and the edit survive an app restart');
     await dad.page.waitForTimeout(1500);
-    assert.equal(await dad.page.locator('.trip-row', { hasText: 'כרתים' }).count(), 0, 'Dad does not see it while she is offline');
+    assert.equal(await dad.page.locator('.trip-card, .trip-row', { hasText: 'כרתים' }).count(), 0, 'Dad does not see it while she is offline');
     await kid.context.setOffline(false);
-    await dad.page.locator('.trip-row', { hasText: 'כרתים' }).waitFor({ timeout: 20000 });
+    await dad.page.locator('.trip-card, .trip-row', { hasText: 'כרתים' }).first().waitFor({ timeout: 20000 });
     ok('after reconnecting, Dad sees the new destination');
 
     step('Tasks are still in the calendar');
@@ -184,12 +273,14 @@ async function main() {
     await home(dad);
     await tile(dad).click();
     await dad.page.locator('.trip-row', { hasText: 'כרתים' }).click();
-    await dad.page.getByRole('button', { name: 'מחיקה' }).click();
+    await dad.page.getByRole('button', { name: 'מחיקת הטיול' }).click();
     await dad.page.getByRole('alertdialog').getByRole('button', { name: /מחיקה|למחוק|כן/ }).first().click();
     await dad.page.locator('.trip-row').waitFor({ state: 'detached' });
     await home(kid);
     await kid.page.locator('.tile', { hasText: 'אין טיולים קרובים' }).waitFor({ timeout: 15000 });
-    ok('deleted on both phones');
+    const left = await dad.page.evaluate(async () => (await (await caches.open('trip-files-v1')).keys()).length);
+    assert.equal(left, 0, 'no copies left on the phone');
+    ok('deleted on both phones, documents and copies too');
     console.log('\nALL TRIP CHECKS PASSED');
   } finally {
     await browser.close();

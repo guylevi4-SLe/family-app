@@ -383,11 +383,11 @@ async function main() {
     await dad.page.getByLabel('משימה חדשה').fill('לתלות כביסה');
     await dad.page.getByRole('group', { name: 'אחראי' }).getByRole('button', { name: 'kid' }).click();
     await dad.page.getByLabel('הוספת משימה').click();
-    await kid.page.locator('.tile', { hasText: 'משימות' }).getByText('1 שלך', { exact: true }).waitFor({ timeout: 10000 });
-    ok('task assigned by Dad shows on the daughter\'s home screen as hers');
-    await kid.page.locator('.tile', { hasText: 'משימות' }).click();
-    // The home square opens the calendar with the tasks window on top.
-    await kid.page.getByRole('dialog', { name: 'משימות' }).waitFor();
+    // Trips took the tasks' home square; the tasks open from the calendar.
+    assert.equal(await kid.page.locator('.tile', { hasText: 'משימות' }).count(), 0, 'no tasks square');
+    await planner(kid.page, 'tasks');
+    await kid.page.getByRole('dialog', { name: 'משימות' }).locator('.row', { hasText: 'לתלות כביסה' }).waitFor({ timeout: 10000 });
+    ok('task assigned by Dad shows in the daughter\'s calendar tasks');
     assert.equal(await kid.page.locator('.planner-tabs').count(), 0, 'the calendar has no tasks tab');
     await kid.page.locator('.row', { hasText: 'לתלות כביסה' }).getByRole('button', { name: /עריכת/ }).click();
     await kid.page.getByRole('dialog', { name: /עריכת/ }).getByRole('button', { name: /תגוב/ }).click();

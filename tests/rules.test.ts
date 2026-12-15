@@ -22,6 +22,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { deleteObject, getBytes, ref, uploadBytes, type FirebaseStorage } from 'firebase/storage';
 
 let env: RulesTestEnvironment;
 
@@ -96,6 +97,7 @@ beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-family',
     firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+    storage: { rules: readFileSync('storage.rules', 'utf8') },
   });
 });
 afterAll(async () => env?.cleanup());
@@ -631,6 +633,63 @@ describe('trips', () => {
     await assertFails(deleteDoc(ref('t1', 'neighbor')));
     await assertFails(getDoc(doc(db('stranger'), 'families', 'levi', 'trips', 't1')));
     await assertSucceeds(deleteDoc(ref('t2', 'daughter')));
+  });
+});
+
+describe('trip documents', () => {
+  const files = (who: Who) => env.authenticatedContext(users[who].uid, { email: users[who].email }).storage() as unknown as FirebaseStorage;
+  const pdf = new Uint8Array([37, 80, 68, 70, 45, 49]); // "%PDF-1"
+  const TRIP = { title: 'יוון', destination: '', startDate: '2027-01-03', endDate: '2027-01-10', createdBy: 'dad', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'dad' };
+  const path = 'families/levi/trips/t1/d1/tickets.pdf';
+  const D = { tripId: 't1', category: 'flights', title: 'כרטיסים', fileName: 'tickets.pdf', path, contentType: 'application/pdf', size: 6, pages: 1, createdBy: 'dad', createdAt: serverTimestamp() };
+  const JPEG = 'data:image/jpeg;base64,AAAA';
+
+  beforeEach(async () => {
+    await env.clearStorage();
+    await setDoc(doc(db('dad'), 'families', 'levi', 'trips', 't1'), TRIP);
+  });
+
+  it('only the family stores, reads and removes the original files', async () => {
+    await assertSucceeds(uploadBytes(ref(files('dad'), path), pdf, { contentType: 'application/pdf' }));
+    await assertSucceeds(getBytes(ref(files('dad'), path)));
+    // Another family, or someone signed in with no family, cannot read, add or remove.
+    await assertFails(getBytes(ref(files('neighbor'), path)));
+    await assertFails(getBytes(ref(files('stranger'), path)));
+    await assertFails(uploadBytes(ref(files('neighbor'), 'families/levi/trips/t1/d2/x.pdf'), pdf, { contentType: 'application/pdf' }));
+    await assertFails(deleteObject(ref(files('neighbor'), path)));
+    // A file is never overwritten, and only document kinds are kept.
+    await assertFails(uploadBytes(ref(files('dad'), path), pdf, { contentType: 'application/pdf' }));
+    await assertFails(uploadBytes(ref(files('dad'), 'families/levi/trips/t1/d3/page.html'), pdf, { contentType: 'text/html' }));
+    await assertSucceeds(uploadBytes(ref(files('dad'), 'families/levi/trips/t1/d4/plan.xlsx'), pdf, { contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    // Anything outside the trips folders is closed.
+    await assertFails(uploadBytes(ref(files('dad'), 'elsewhere/x.pdf'), pdf, { contentType: 'application/pdf' }));
+    await assertSucceeds(deleteObject(ref(files('dad'), path)));
+  });
+
+  it('document details and quick-look pages: family only, tied to their trip and file', async () => {
+    const dref = (who: Who, id = 'd1') => doc(db(who), 'families', 'levi', 'tripDocs', id);
+    const pref = (who: Who, id: string) => doc(db(who), 'families', 'levi', 'tripPages', id);
+    await assertSucceeds(setDoc(dref('dad'), D));
+    await assertFails(setDoc(dref('dad', 'd2'), { ...D, path: 'families/cohen/trips/t1/d2/x.pdf' }));
+    await assertFails(setDoc(dref('dad', 'd2'), { ...D, path: path })); // the path must name the document itself
+    await assertFails(setDoc(dref('dad', 'd2'), { ...D, tripId: 'no-such-trip', path: 'families/levi/trips/no-such-trip/d2/x.pdf' }));
+    await assertFails(setDoc(dref('dad', 'd2'), { ...D, category: 'secrets', path: 'families/levi/trips/t1/d2/x.pdf' }));
+    await assertFails(setDoc(dref('dad', 'd2'), { ...D, size: 30 * 1024 * 1024, path: 'families/levi/trips/t1/d2/x.pdf' }));
+    await assertFails(setDoc(doc(db('neighbor'), 'families', 'levi', 'tripDocs', 'd5'), { ...D, createdBy: 'neighbor', path: 'families/levi/trips/t1/d5/x.pdf' }));
+    await assertFails(getDoc(dref('neighbor')));
+    // Renaming and moving to another category, nothing else.
+    await assertSucceeds(updateDoc(dref('dad'), { title: 'טיסה הלוך', category: 'other' }));
+    await assertFails(updateDoc(dref('dad'), { path: 'families/levi/trips/t1/d1/other.pdf' }));
+    await assertFails(updateDoc(doc(db('neighbor'), 'families', 'levi', 'tripDocs', 'd1'), { title: 'x', category: 'other' }));
+    // Pages: one per page the document says it has.
+    await assertSucceeds(setDoc(pref('dad', 'd1_0'), { tripId: 't1', docId: 'd1', n: 0, image: JPEG }));
+    await assertFails(setDoc(pref('dad', 'd1_1'), { tripId: 't1', docId: 'd1', n: 1, image: JPEG })); // more pages than the document has
+    await assertFails(setDoc(pref('dad', 'x_0'), { tripId: 't1', docId: 'd1', n: 0, image: JPEG })); // must be named after its document
+    await assertFails(setDoc(pref('dad', 'd1_0b'), { tripId: 't1', docId: 'd1', n: 0, image: 'data:text/html;base64,AAAA' }));
+    await assertFails(getDoc(pref('neighbor', 'd1_0')));
+    await assertFails(deleteDoc(pref('neighbor', 'd1_0')));
+    await assertSucceeds(deleteDoc(pref('dad', 'd1_0')));
+    await assertSucceeds(deleteDoc(dref('dad')));
   });
 });
 

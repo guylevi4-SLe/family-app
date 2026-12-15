@@ -22,6 +22,7 @@ import type { ItemPhoto } from './itemPhotos';
 import { noteFilesQuery, privateNotesQuery, type FamilyList, type ListEntry, type NoteFile } from './lists';
 import type { Birthday } from './birthdays';
 import type { Trip } from './trips';
+import { tripPagesQuery, type TripDoc, type TripPage } from './tripDocs';
 import type { Schedule } from './schedules';
 import type { Invite, JoinRequest, Member } from './family';
 
@@ -246,6 +247,24 @@ export function useTrips(fid: string) {
     `trips/${fid}`,
     () => collection(db, 'families', fid, 'trips'),
     (id, d, pending) => ({ id, ...(d as Omit<Trip, 'id' | 'pending'>), pending }),
+  );
+}
+
+/** Every trip's documents (their details only; the files and pages load per trip). */
+export function useTripDocs(fid: string) {
+  return useQuery<TripDoc>(
+    `tripDocs/${fid}`,
+    () => collection(db, 'families', fid, 'tripDocs'),
+    (id, d, pending) => ({ id, ...(d as Omit<TripDoc, 'id' | 'pending'>), pending }),
+  );
+}
+
+/** A trip's quick-look pages. Listening keeps them in the local cache, so they open without a connection. */
+export function useTripPages(fid: string, tripId: string | null) {
+  return useQuery<TripPage>(
+    `tripPages/${fid}/${tripId}`,
+    () => (tripId ? tripPagesQuery(fid, tripId) : null),
+    (id, d) => ({ id, ...(d as Omit<TripPage, 'id'>) }),
   );
 }
 
