@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { CloudOff, FileText, Link2, Pencil, Plane } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { CloudOff, FileText, Link2, Luggage, Pencil, Plane } from 'lucide-react';
 import { addTrip, deleteTrip, splitTrips, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
 import {
   ACCEPT,
@@ -32,7 +32,7 @@ import { confirmDelete } from './ConfirmSheet';
 import { ZoomViewer } from './ZoomViewer';
 import { ListDetail } from './ListsView';
 import { setEntryDone, type FamilyList, type ListEntry } from '../data/lists';
-import { createPackingList, deleteTripLists, inListOrder, packedLabel } from '../data/packing';
+import { PACK_COLORS, createPackingList, deleteTripLists, inListOrder, nextPackColor, packColors, packedLabel } from '../data/packing';
 
 /** The family's trips abroad: those ahead first, a trip opens on its own page. */
 export function TripsView({ trips, docs, links, packLists, entries, openId, setOpenId }: { trips: Trip[] | undefined; docs: TripDoc[] | undefined; links: TripLink[] | undefined; packLists: FamilyList[] | undefined; entries: ListEntry[] | undefined; openId: string | null; setOpenId: (id: string | null) => void }) {
@@ -182,7 +182,7 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
     return (
       <section className="trip-page" aria-label={trip.title}>
         {packOpen ? (
-          <ListDetail list={packOpen} entries={entries.filter((e) => e.listId === packOpen.id).sort((a, b) => a.order - b.order)} onBack={() => setPack('menu')} backLabel="במזוודה" />
+          <ListDetail list={packOpen} entries={entries.filter((e) => e.listId === packOpen.id).sort((a, b) => a.order - b.order)} onBack={() => setPack('menu')} backLabel="במזוודה" color={packColors(packLists).get(packOpen.id)} colors={PACK_COLORS} />
         ) : (
           <PackingPage trip={trip} lists={packLists} entries={entries} showAll={pack === 'all'} onOpen={setPack} onBack={() => setPack(pack === 'menu' ? null : 'menu')} />
         )}
@@ -742,6 +742,7 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
   const { familyId } = useFamily();
   const [name, setName] = useState<string | null>(null);
   const sorted = [...lists].sort((a, b) => a.title.localeCompare(b.title, 'he', { numeric: true }));
+  const colors = packColors(lists);
   const rowsOf = (l: FamilyList) => inListOrder(l, entries.filter((e) => e.listId === l.id));
 
   return (
@@ -757,8 +758,9 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
         sorted.map((l) => {
           const rows = rowsOf(l);
           return (
-            <section key={l.id} className="pack-all" aria-label={l.title}>
+            <section key={l.id} className="pack-all" aria-label={l.title} style={{ '--list-color': colors.get(l.id) } as CSSProperties}>
               <h3>
+                <span className="pack-swatch" aria-hidden="true"><Luggage size={18} /></span>
                 <bdi>{l.title}</bdi>
                 <span className="muted">{packedLabel(rows)}</span>
               </h3>
@@ -789,7 +791,7 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!name.trim()) return;
-                onOpen(createPackingList(familyId, trip.id, name));
+                onOpen(createPackingList(familyId, trip.id, name, nextPackColor(lists)));
               }}
             >
               <label>
@@ -811,7 +813,9 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
                 {sorted.map((l) => (
                   <li key={l.id}>
                     <button className="trip-doc" onClick={() => onOpen(l.id)}>
-                      <span className="doc-thumb doc-kind pack-thumb" aria-hidden="true">🧳</span>
+                      <span className="doc-thumb pack-thumb" aria-hidden="true" style={{ background: colors.get(l.id) }}>
+                        <Luggage size={26} />
+                      </span>
                       <span className="bday-main">
                         <strong><bdi>{l.title}</bdi></strong>
                         <span className="muted">{packedLabel(rowsOf(l))}</span>

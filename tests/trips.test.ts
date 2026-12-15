@@ -75,3 +75,21 @@ describe('groups inside a category', () => {
     expect(groupsIn(items, 'stay')).toEqual(['דלהי']);
   });
 });
+
+import { PACK_COLORS, nextPackColor, packColors } from '../src/data/packing';
+
+describe('suitcase colors', () => {
+  it('a chosen color stays; lists from before get the free ones, each different', () => {
+    const m = packColors([
+      { id: 'a', title: 'רומי', color: PACK_COLORS[0].value },
+      { id: 'b', title: 'גיא' },
+      { id: 'c', title: 'אמא', color: 'not-a-color' },
+    ]);
+    expect(m.get('a')).toBe(PACK_COLORS[0].value);
+    expect(new Set(m.values()).size).toBe(3);
+  });
+  it('a new list takes the first color no list has', () => {
+    expect(nextPackColor([])).toBe(PACK_COLORS[0].value);
+    expect(nextPackColor([{ id: 'a', title: 'x', color: PACK_COLORS[0].value }])).toBe(PACK_COLORS[1].value);
+  });
+});

@@ -1374,7 +1374,15 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .trip-group { display: grid; gap: 8px; }
 .trip-group h3 { margin: 6px 0 0; font-size: 1rem; color: var(--muted); }
 .group-pick { display: grid; gap: 8px; }
-.pack-thumb { font-size: 1.6rem; }
-.pack-all { display: grid; gap: 4px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
-.pack-all h3 { margin: 0 0 4px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 1.1rem; }
+.pack-thumb { display: grid; place-items: center; color: #fff; border-color: transparent; }
+.pack-all { display: grid; gap: 4px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); border-inline-start: 6px solid var(--list-color, var(--line)); }
+.pack-all h3 { margin: 0 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1.1rem; }
 .pack-all h3 .muted { font-size: 0.85rem; font-weight: 400; }
+
+.pack-all h3 bdi { flex: 1; color: var(--list-color, inherit); }
+.pack-swatch { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--list-color); color: #fff; align-self: center; }
+.list-hero.tinted .list-emoji { background: var(--list-color); color: #fff; }
+.list-hero.tinted .list-emoji .list-icon { color: #fff; }
+.color-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.color-pick button { min-height: 48px; border-radius: 14px; border: 3px solid transparent; }
+.color-pick button.on { border-color: var(--text); box-shadow: 0 0 0 2px #fff inset; }

@@ -31,6 +31,8 @@ export interface FamilyList {
   lockFolder?: string;
   /** A trip's suitcase list ("המזוודה של גיא"): shown only inside that trip. */
   tripId?: string;
+  /** A suitcase list's color ("#1e88e5"), from the suitcase palette. */
+  color?: string;
   createdBy: string;
   createdAt?: Timestamp | null;
   pending: boolean;
@@ -326,7 +328,7 @@ export function setNoteViewers(fid: string, note: FamilyList, files: NoteFile[],
   deleteDoc(noteDoc(fid, note)).catch(fail);
 }
 
-export function updateList(fid: string, id: string, fields: Partial<Pick<FamilyList, 'title' | 'emoji' | 'categories' | 'pinned' | 'parentId'>>) {
+export function updateList(fid: string, id: string, fields: Partial<Pick<FamilyList, 'title' | 'emoji' | 'categories' | 'pinned' | 'parentId' | 'color'>>) {
   updateDoc(doc(listsCol(fid), id), { ...fields, ...stamp() }).catch(reportWriteError);
 }
 

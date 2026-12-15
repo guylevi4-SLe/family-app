@@ -276,6 +276,17 @@ async function main() {
     await dad.page.getByRole('button', { name: '→ במזוודה' }).click();
     await dad.page.locator('.trip-doc', { hasText: 'המזוודה של גיא' }).getByText('1 מתוך').waitFor();
     await shot(dad, 'pack-menu');
+    // Each list has its own color, and anyone can change it.
+    const colorOf = (name) => dad.page.locator('.trip-doc', { hasText: name }).locator('.pack-thumb').evaluate((e) => getComputedStyle(e).backgroundColor);
+    assert.notEqual(await colorOf('המזוודה של גיא'), await colorOf('המזוודה של רומי'), 'two lists, two colors');
+    await dad.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).click();
+    await dad.page.locator('.list-hero').getByRole('button', { name: 'אפשרויות' }).click();
+    await dad.page.getByRole('button', { name: 'צבע המזוודה' }).click();
+    await shot(dad, 'pack-color');
+    await dad.page.getByRole('dialog', { name: 'צבע המזוודה' }).getByRole('button', { name: 'סגול' }).click();
+    await dad.page.getByRole('button', { name: '→ במזוודה' }).click();
+    assert.equal(await colorOf('המזוודה של רומי'), 'rgb(142, 36, 170)', 'Romi\'s suitcase is now purple');
+    await shot(dad, 'pack-menu-colors');
     await dad.page.getByRole('button', { name: 'כל המזוודות ברשימה אחת' }).click();
     const guy = dad.page.getByRole('region', { name: 'המזוודה של גיא' });
     await guy.locator('.entry', { hasText: 'משקפי שמש' }).waitFor();

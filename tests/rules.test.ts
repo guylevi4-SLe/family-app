@@ -730,6 +730,8 @@ describe('suitcase lists', () => {
     await assertFails(setDoc(ref('dad', 'p2'), { ...L, tripId: 'no-such-trip' }));
     await assertFails(updateDoc(ref('dad'), { tripId: 'other', updatedBy: 'dad', updatedAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(ref('dad'), { title: 'גיא', updatedBy: 'dad', updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref('dad'), { color: '#d81b60', updatedBy: 'dad', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref('dad'), { color: 'red; x', updatedBy: 'dad', updatedAt: serverTimestamp() }));
     await assertSucceeds(setDoc(doc(db('dad'), 'families', 'levi', 'listEntries', 'e1'), { listId: 'p1', text: 'דרכון', done: false, order: 1, category: 'מסמכים', updatedAt: serverTimestamp(), updatedBy: 'dad' }));
     await assertFails(getDoc(ref('neighbor')));
   });
