@@ -21,6 +21,8 @@ export interface TripDoc {
   id: string;
   tripId: string;
   category: TripCategory;
+  /** An optional group inside the category, e.g. "טיסות פנים". */
+  group?: string;
   title: string;
   fileName: string;
   /** Where the original file sits in file storage. */
@@ -103,6 +105,25 @@ export const titleFromName = (name: string) => name.replace(/\.[^.]+$/, '').repl
 /** File names in storage paths: keep letters (any language), digits, dot, dash; the rest becomes "_". */
 export const safeName = (name: string) => name.normalize('NFC').replace(/[^\p{L}\p{N}.-]+/gu, '_').slice(-100) || 'file';
 
+/** A group's name as typed: trimmed, single spaces, up to 40 characters; '' means no group. */
+export const cleanGroup = (g: string | undefined) => (g ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+
+/** A category's items by group: those without a group first (named ''), then the groups by name. */
+export function byGroup<T extends { group?: string; title: string }>(items: T[]): { group: string; items: T[] }[] {
+  const m = new Map<string, T[]>();
+  for (const it of items) {
+    const g = cleanGroup(it.group);
+    m.set(g, [...(m.get(g) ?? []), it]);
+  }
+  return [...m.entries()]
+    .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b, 'he', { numeric: true })))
+    .map(([group, list]) => ({ group, items: list.sort((x, y) => x.title.localeCompare(y.title, 'he', { numeric: true })) }));
+}
+
+/** The group names already used in a category, to pick from. */
+export const groupsIn = (items: { category: string; group?: string }[], category: string) =>
+  [...new Set(items.filter((i) => i.category === category).map((i) => cleanGroup(i.group)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he', { numeric: true }));
+
 const docsCol = (fid: string) => collection(db, 'families', fid, 'tripDocs');
 const pagesCol = (fid: string) => collection(db, 'families', fid, 'tripPages');
 export const tripPagesQuery = (fid: string, tripId: string) => query(pagesCol(fid), where('tripId', '==', tripId));
@@ -133,7 +154,7 @@ function toJpeg(src: HTMLCanvasElement): string | null {
  * Uploads the original file, then its details and quick-look pages. Needs a connection
  * (file storage has no offline queue); the file is also kept on this phone at once.
  */
-export async function uploadTripDoc(fid: string, tripId: string, file: File, category: TripCategory, title: string) {
+export async function uploadTripDoc(fid: string, tripId: string, file: File, category: TripCategory, title: string, group = '') {
   const contentType = fileType(file);
   if (!contentType) throw new Error('type');
   if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Error('size');
@@ -150,6 +171,7 @@ export async function uploadTripDoc(fid: string, tripId: string, file: File, cat
   await setDoc(docRef, {
     tripId,
     category,
+    ...(cleanGroup(group) ? { group: cleanGroup(group) } : {}),
     title: title.trim().slice(0, 60) || titleFromName(file.name) || 'מסמך',
     fileName: file.name.slice(0, 120),
     path,
@@ -164,8 +186,8 @@ export async function uploadTripDoc(fid: string, tripId: string, file: File, cat
   return docRef.id;
 }
 
-export function updateTripDoc(fid: string, id: string, f: { title: string; category: TripCategory }) {
-  return updateDoc(doc(docsCol(fid), id), { title: f.title.trim().slice(0, 60), category: f.category }).catch(reportWriteError);
+export function updateTripDoc(fid: string, id: string, f: { title: string; category: TripCategory; group: string }) {
+  return updateDoc(doc(docsCol(fid), id), { title: f.title.trim().slice(0, 60), category: f.category, group: cleanGroup(f.group) }).catch(reportWriteError);
 }
 
 /** Removes the document everywhere: its pages, its details, the original file and this phone's copy. */

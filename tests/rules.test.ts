@@ -679,6 +679,11 @@ describe('trip documents', () => {
     await assertFails(getDoc(dref('neighbor')));
     // Renaming and moving to another category, nothing else.
     await assertSucceeds(updateDoc(dref('dad'), { title: 'טיסה הלוך', category: 'other' }));
+    // A group inside the category: optional, a short name.
+    await assertSucceeds(updateDoc(dref('dad'), { group: 'טיסות פנים' }));
+    await assertFails(updateDoc(dref('dad'), { group: 'x'.repeat(41) }));
+    await assertFails(updateDoc(dref('dad'), { group: 5 }));
+    await assertSucceeds(setDoc(dref('dad', 'd6'), { ...D, group: 'הלוך וחזור', path: 'families/levi/trips/t1/d6/x.pdf' }));
     await assertFails(updateDoc(dref('dad'), { path: 'families/levi/trips/t1/d1/other.pdf' }));
     await assertFails(updateDoc(doc(db('neighbor'), 'families', 'levi', 'tripDocs', 'd1'), { title: 'x', category: 'other' }));
     // Pages: one per page the document says it has.
@@ -704,6 +709,9 @@ describe('trip links', () => {
     await assertFails(setDoc(ref('dad', 'l2'), { ...L, tripId: 'nope' }));
     await assertFails(setDoc(ref('dad', 'l2'), { ...L, createdBy: 'daughter' }));
     await assertSucceeds(updateDoc(ref('dad'), { title: 'מסלול', url: 'https://example.com/plan' }));
+    await assertSucceeds(setDoc(ref('dad', 'l4'), { ...L, group: 'צפון' }));
+    await assertFails(setDoc(ref('dad', 'l5'), { ...L, group: 'x'.repeat(41) }));
+    await assertSucceeds(updateDoc(ref('dad'), { group: '' }));
     await assertFails(updateDoc(ref('dad'), { tripId: 'other' }));
     await assertFails(getDoc(ref('neighbor')));
     await assertFails(setDoc(ref('neighbor', 'l3'), { ...L, createdBy: 'neighbor' }));

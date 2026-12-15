@@ -1,13 +1,14 @@
 import { addDoc, collection, deleteDoc, doc, getDocs, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { reportWriteError } from './items';
-import type { TripCategory } from './tripDocs';
+import { cleanGroup, type TripCategory } from './tripDocs';
 
 /** A link kept with a trip, e.g. the family's live Google Sheets itinerary. It opens the real thing, always current. */
 export interface TripLink {
   id: string;
   tripId: string;
   category: TripCategory;
+  group?: string;
   title: string;
   url: string;
   createdBy: string;
@@ -15,7 +16,7 @@ export interface TripLink {
   pending: boolean;
 }
 
-export type TripLinkFields = Pick<TripLink, 'category' | 'title' | 'url'>;
+export type TripLinkFields = Pick<TripLink, 'category' | 'title' | 'url'> & { group?: string };
 
 const col = (fid: string) => collection(db, 'families', fid, 'tripLinks');
 
@@ -58,7 +59,7 @@ export function titleFromUrl(url: string) {
   return kind === 'גוגל שיטס' ? 'מסלול הטיול' : kind;
 }
 
-const clean = (f: TripLinkFields) => ({ category: f.category, title: f.title.trim().slice(0, 60) || titleFromUrl(f.url), url: f.url });
+const clean = (f: TripLinkFields) => ({ category: f.category, group: cleanGroup(f.group), title: f.title.trim().slice(0, 60) || titleFromUrl(f.url), url: f.url });
 
 export function addTripLink(fid: string, tripId: string, f: TripLinkFields) {
   addDoc(col(fid), { tripId, ...clean(f), createdBy: auth.currentUser!.uid, createdAt: serverTimestamp() }).catch(reportWriteError);
