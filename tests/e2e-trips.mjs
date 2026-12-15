@@ -406,6 +406,25 @@ async function main() {
     await tasks.getByRole('button', { name: /סגירה/ }).first().click();
     ok('the tasks open from the calendar');
 
+    step('The trip shows in the calendar on its days, and opens from there');
+    await planner(kid.page);
+    await kid.page.getByRole('button', { name: 'תצוגת רשימה' }).click();
+    const tripDay = kid.page.locator('.trip-day-row', { hasText: 'כרתים' });
+    await tripDay.waitFor({ timeout: 15000 });
+    assert.match(await tripDay.textContent(), /יציאה/);
+    await shot(kid, 'calendar-trip-list');
+    await kid.page.getByRole('button', { name: 'לוח חודשי' }).click();
+    const leave = iso(12);
+    const [ly, lm] = leave.split('-').map(Number);
+    const now = new Date();
+    if (ly * 12 + lm !== now.getFullYear() * 12 + now.getMonth() + 1) await kid.page.getByRole('button', { name: 'החודש הבא' }).click();
+    await kid.page.locator(`.month-grid .day`).filter({ has: kid.page.locator('.num', { hasText: new RegExp(`^${Number(leave.slice(8))}$`) }) }).click();
+    await kid.page.locator('.trip-day-row', { hasText: 'כרתים' }).waitFor();
+    await shot(kid, 'calendar-trip-month');
+    await kid.page.locator('.trip-day-row', { hasText: 'כרתים' }).click();
+    await kid.page.locator('.trip-card', { hasText: 'כרתים' }).waitFor();
+    ok('the trip is in the calendar, and tapping it opens the trip');
+
     step('Dad deletes the trip');
     await home(dad);
     await tile(dad).click();
@@ -417,6 +436,9 @@ async function main() {
     await kid.page.locator('.tile', { hasText: 'אין טיולים קרובים' }).waitFor({ timeout: 15000 });
     const left = await dad.page.evaluate(async () => (await (await caches.open('trip-files-v1')).keys()).length);
     assert.equal(left, 0, 'no copies left on the phone');
+    await planner(kid.page);
+    await kid.page.getByRole('button', { name: 'תצוגת רשימה' }).click();
+    await kid.page.locator('.trip-day-row').waitFor({ state: 'detached', timeout: 15000 });
     ok('deleted on both phones, documents and copies too');
     console.log('\nALL TRIP CHECKS PASSED');
   } finally {

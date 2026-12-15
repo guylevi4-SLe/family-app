@@ -19,6 +19,8 @@ import {
 import { addTask, toggleDone, type Task } from '../data/tasks';
 import { birthdaysBetween, birthdayTitle, type Birthday, type BirthdayOn } from '../data/birthdays';
 import { whenLabel } from './BirthdaysSheet';
+import { tripDates, tripOnDay, upcomingTrips, type Trip } from '../data/trips';
+import { TRIP_ICON } from './tripIcons';
 import { memberName, useFamily } from './FamilyContext';
 import { CommentButton } from './CommentButton';
 import { MoreMenu } from './MoreMenu';
@@ -42,6 +44,8 @@ export function CalendarView({
   events,
   tasks,
   birthdays,
+  trips,
+  openTrip,
   openSchedule,
   openBirthdays,
   tasksOpen,
@@ -50,6 +54,9 @@ export function CalendarView({
   events: FamilyEvent[] | undefined;
   tasks: Task[] | undefined;
   birthdays: Birthday[] | undefined;
+  /** Trips show from the day they leave to the day they come back; tapping one opens it. */
+  trips: Trip[] | undefined;
+  openTrip: (id: string) => void;
   openSchedule: () => void;
   /** An id opens that birthday; `newOn` opens a new one on that day and month. */
   openBirthdays: (id: string | null, newOn?: { day: number; month: number }) => void;
@@ -101,12 +108,14 @@ export function CalendarView({
   const openDated = dated.filter((t) => !t.done && t.due >= today);
 
   const monthBirthdays = birthdaysBetween(birthdays ?? [], shift(-370), shift(370));
-  const byDay = new Map<string, { events: FamilyEvent[]; tasks: Task[]; birthdays: BirthdayOn[] }>();
+  const liveTrips = (trips ?? []).filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.startDate) && t.endDate >= t.startDate);
+  const byDay = new Map<string, { events: FamilyEvent[]; tasks: Task[]; birthdays: BirthdayOn[]; trips: Trip[] }>();
   const slot = (d: string) => {
-    if (!byDay.has(d)) byDay.set(d, { events: [], tasks: [], birthdays: [] });
+    if (!byDay.has(d)) byDay.set(d, { events: [], tasks: [], birthdays: [], trips: [] });
     return byDay.get(d)!;
   };
   for (const b of birthdaysBetween(birthdays ?? [], today, shift(92))) slot(b.date).birthdays.push(b);
+  for (const { trip, day } of upcomingTrips(liveTrips, today, shift(92))) slot(day).trips.push(trip);
   // A trip that already started is listed under today.
   for (const e of upcoming) slot(e.date < today ? today : e.date).events.push(e);
   for (const t of openDated) slot(t.due).tasks.push(t);
@@ -162,6 +171,8 @@ export function CalendarView({
           events={monthEvents}
           tasks={dated}
           birthdays={monthBirthdays}
+          trips={liveTrips}
+          onOpenTrip={openTrip}
           onOpenBirthday={openBirthdays}
           selected={selected}
           onSelect={setSelected}
@@ -175,6 +186,9 @@ export function CalendarView({
             <section key={date} className="dept">
               <h2>{dayLabel(date)}</h2>
               <ul>
+                {list.trips.map((t) => (
+                  <TripDayRow key={t.id} trip={t} day={date} onOpen={() => openTrip(t.id)} />
+                ))}
                 {list.birthdays.map((b) => (
                   <BirthdayRow key={b.birthday.id} on={b} onOpen={() => openBirthdays(b.birthday.id)} />
                 ))}
@@ -258,6 +272,8 @@ function MonthView({
   events,
   tasks,
   birthdays,
+  trips,
+  onOpenTrip,
   onOpenBirthday,
   selected,
   onSelect,
@@ -266,6 +282,8 @@ function MonthView({
   events: FamilyEvent[];
   tasks: (Task & { due: string })[];
   birthdays: BirthdayOn[];
+  trips: Trip[];
+  onOpenTrip: (id: string) => void;
   onOpenBirthday: (id: string) => void;
   selected: string;
   onSelect: (d: string) => void;
@@ -285,6 +303,7 @@ function MonthView({
     .sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
   const dayTasks = tasks.filter((t) => t.due === selected);
   const dayBirthdays = birthdays.filter((b) => b.date === selected);
+  const dayTrips = trips.filter((t) => tripOnDay(t, selected));
 
   return (
     <div className="month">
@@ -296,7 +315,7 @@ function MonthView({
         ))}
         {cells.map((d, i) => {
           if (!d) return <span key={i} />;
-          const ev = events.filter((e) => coversDay(e, d)).length;
+          const ev = events.filter((e) => coversDay(e, d)).length + trips.filter((t) => tripOnDay(t, d)).length;
           const tk = tasks.filter((t) => t.due === d && !t.done).length;
           const bd = birthdays.filter((b) => b.date === d).length;
           const cls = ['day', d === today ? 'today' : '', d === selected ? 'sel' : ''].join(' ');
@@ -318,10 +337,13 @@ function MonthView({
 
       <section className="dept">
         <h2>{dayLabel(selected)}</h2>
-        {dayEvents.length + dayTasks.length + dayBirthdays.length === 0 ? (
+        {dayEvents.length + dayTasks.length + dayBirthdays.length + dayTrips.length === 0 ? (
           <p className="muted day-empty">אין כלום ביום הזה</p>
         ) : (
           <ul>
+            {dayTrips.map((t) => (
+              <TripDayRow key={t.id} trip={t} day={selected} onOpen={() => onOpenTrip(t.id)} />
+            ))}
             {dayBirthdays.map((b) => (
               <BirthdayRow key={b.birthday.id} on={b} onOpen={() => onOpenBirthday(b.birthday.id)} />
             ))}
@@ -335,6 +357,35 @@ function MonthView({
         )}
       </section>
     </div>
+  );
+}
+
+/** A trip on one of its days: "יציאה", "חזרה" or the day in between. */
+function tripDayNote(t: Trip, day: string) {
+  if (t.startDate === t.endDate) return 'יציאה וחזרה';
+  if (day === t.startDate) return 'יציאה';
+  if (day === t.endDate) return 'חזרה';
+  const n = (s: string) => Date.UTC(...(s.split('-').map(Number) as [number, number, number]));
+  return `יום ${Math.round((n(day) - n(t.startDate)) / 86400000) + 1} מתוך ${Math.round((n(t.endDate) - n(t.startDate)) / 86400000) + 1}`;
+}
+
+function TripDayRow({ trip, day, onOpen }: { trip: Trip; day: string; onOpen: () => void }) {
+  return (
+    <li className="row trip-day-row">
+      <button className="check-area" onClick={onOpen}>
+        <span className="time trip-day-icon" aria-hidden="true"><img src={TRIP_ICON.flights} alt="" /></span>
+        <span className="name">
+          {trip.title}
+          <span className="sub">
+            <span className="kind-tag">טיול</span>
+            <span>{tripDayNote(trip, day)}</span>
+            {trip.destination && <span><InlineIcon icon={MapPin} size={14} />{trip.destination}</span>}
+            <span>{tripDates(trip)}</span>
+          </span>
+        </span>
+        {trip.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
+      </button>
+    </li>
   );
 }
 

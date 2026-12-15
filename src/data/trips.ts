@@ -71,3 +71,11 @@ function datesText(t: Pick<Trip, 'startDate' | 'endDate'>) {
   if (t.startDate === t.endDate) return `${d1}.${m1}.${y1}`;
   return y1 === y2 ? `${d1}.${m1}–${d2}.${m2}.${y2}` : `${d1}.${m1}.${y1}–${d2}.${m2}.${y2}`;
 }
+
+/** True when the trip takes place on the given day (YYYY-MM-DD). */
+export const tripOnDay = (t: Pick<Trip, 'startDate' | 'endDate'>, day: string) => t.startDate <= day && day <= t.endDate;
+
+/** The trips shown in the calendar's upcoming list, under the day they start (today once they started). */
+export function upcomingTrips<T extends Pick<Trip, 'startDate' | 'endDate'>>(trips: T[], today: string, until: string) {
+  return trips.filter((t) => t.endDate >= today && t.startDate <= until).map((trip) => ({ trip, day: trip.startDate < today ? today : trip.startDate }));
+}

@@ -296,7 +296,7 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
         {view === 'list' && <ShoppingList familyId={familyId} familyName={family?.name} items={items} deptOrder={family?.deptOrder} page={shopPage} setPage={setShopPage} />}
         {view === 'calendar' && (
           <main className="list-page planner">
-            <CalendarView events={events} tasks={tasks} birthdays={birthdays} openBirthdays={(id, newOn) => { setBirthdayNew(newOn); setBirthdayOpen(id); }} tasksOpen={tasksOpen} setTasksOpen={setTasksOpen} openSchedule={() => setScheduleFor(defaultScheduleUid(schedules, (members ?? []).map((m) => m.id), me.id))} />
+            <CalendarView events={events} tasks={tasks} birthdays={birthdays} trips={trips} openTrip={(id) => { go('trips'); setTripId(id); }} openBirthdays={(id, newOn) => { setBirthdayNew(newOn); setBirthdayOpen(id); }} tasksOpen={tasksOpen} setTasksOpen={setTasksOpen} openSchedule={() => setScheduleFor(defaultScheduleUid(schedules, (members ?? []).map((m) => m.id), me.id))} />
           </main>
         )}
         {view === 'trips' && <TripsView trips={trips} docs={tripDocs} links={tripLinks} packLists={packLists} entries={listEntries} openId={tripId} setOpenId={setTripId} />}

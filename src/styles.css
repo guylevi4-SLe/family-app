@@ -1392,3 +1392,5 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .cat-img { display: block; width: 46px; height: 46px; object-fit: contain; }
 .cat-icon.small .cat-img { width: 26px; height: 26px; }
 .cat-pick .cat-img { width: 22px; height: 22px; }
+.trip-day-row .trip-day-icon { display: grid; place-items: center; }
+.trip-day-row .trip-day-icon img { width: 28px; height: 28px; }
