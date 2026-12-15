@@ -38,7 +38,7 @@ export function TripsView({ trips, docs, links, openId, setOpenId }: { trips: Tr
   return (
     <main className="list-page trips-page">
       {open ? (
-        <TripPage trip={open} docs={(docs ?? []).filter((d) => d.tripId === open.id)} links={(links ?? []).filter((l) => l.tripId === open.id)} onBack={() => setOpenId(null)} onEdit={() => setEditing(open)} />
+        <TripPage key={open.id} trip={open} docs={(docs ?? []).filter((d) => d.tripId === open.id)} links={(links ?? []).filter((l) => l.tripId === open.id)} onBack={() => setOpenId(null)} onEdit={() => setEditing(open)} />
       ) : (
         <>
           <button className="primary" onClick={() => setEditing('new')}>
@@ -111,6 +111,10 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
   const [adding, setAdding] = useState(false);
   const [openDoc, setOpenDoc] = useState<string | null>(null);
   const [editLink, setEditLink] = useState<string | null>(null);
+  // The trip opens on a grid of categories; a tap opens that category with its documents.
+  const [cat, setCat] = useState<TripCategory | null>(null);
+  const catInfo = TRIP_CATEGORIES.find((c) => c.id === cat);
+  const count = (id: string) => docs.filter((d) => d.category === id).length + links.filter((l) => l.category === id).length;
   const linkShown = links.find((l) => l.id === editLink);
   const shown = docs.find((d) => d.id === openDoc);
   // Links to the originals, fetched while online so a tap opens them at once (also in a new tab on a computer).
@@ -118,37 +122,75 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
 
   return (
     <section className="trip-page" aria-label={trip.title}>
-      <button className="link muted trip-back" onClick={onBack}>
-        → כל הטיולים
+      <button className="link muted trip-back" onClick={() => (cat ? setCat(null) : onBack())}>
+        → {cat ? trip.title : 'כל הטיולים'}
       </button>
-      <div className="card trip-card">
-        <h2>
-          <InlineIcon icon={Plane} size={20} />
-          {trip.title}
-        </h2>
-        {trip.destination && <span>{trip.destination}</span>}
-        <span className="muted">
-          {tripDates(trip)} · {tripWhen(trip)}
-        </span>
-      </div>
-
-      <button className="primary" onClick={() => setAdding(true)}>
-        + הוספת מסמך
-      </button>
-      {total > 0 && (
-        <p className={`muted trip-offline${have === total ? ' ready' : ''}`} role="status">
-          {have === total ? '✓ כל המסמכים שמורים בטלפון הזה, וזמינים גם בלי קליטה' : online ? `שומר את המסמכים בטלפון לשימוש בלי קליטה… (${have}/${total})` : `${have} מתוך ${total} המסמכים שמורים בטלפון הזה`}
-        </p>
-      )}
-      {docs.length === 0 && links.length === 0 && (
-        <p className="empty">עוד אין מסמכים. מצרפים כרטיסי טיסה, הזמנות או כל קובץ אחר (PDF, אקסל, וורד או צילום), או קישור, למשל למסלול בגוגל שיטס.</p>
-      )}
-      {TRIP_CATEGORIES.filter((c) => docs.some((d) => d.category === c.id) || links.some((l) => l.category === c.id)).map((c) => (
-        <div key={c.id} className="trip-cat">
-          <h3>{c.label}</h3>
+      {cat === null ? (
+        <>
+          <div className="card trip-card">
+            <h2>
+              <InlineIcon icon={Plane} size={20} />
+              {trip.title}
+            </h2>
+            {trip.destination && <span>{trip.destination}</span>}
+            <span className="muted">
+              {tripDates(trip)} · {tripWhen(trip)}
+            </span>
+          </div>
+          {total > 0 && (
+            <p className={`muted trip-offline${have === total ? ' ready' : ''}`} role="status">
+              {have === total ? '✓ כל המסמכים שמורים בטלפון הזה, וזמינים גם בלי קליטה' : online ? `שומר את המסמכים בטלפון לשימוש בלי קליטה… (${have}/${total})` : `${have} מתוך ${total} המסמכים שמורים בטלפון הזה`}
+            </p>
+          )}
+          <ul className="cat-grid" aria-label="קטגוריות">
+            {TRIP_CATEGORIES.map((c) => {
+              const n = count(c.id);
+              return (
+                <li key={c.id}>
+                  <button className="cat-tile" onClick={() => setCat(c.id)}>
+                    <span className="cat-icon" aria-hidden="true">
+                      {c.icon}
+                      {n > 0 && <span className="cat-count">{n}</span>}
+                    </span>
+                    <span className="cat-label">{c.label}</span>
+                    <span className="visually-hidden">{n ? (n === 1 ? ', פריט אחד' : `, ${n} פריטים`) : ', ריק'}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="sheet-actions">
+            <button onClick={onEdit}>עריכת הטיול</button>
+            <button
+              className="danger"
+              onClick={async () => {
+                const n = docs.length + links.length;
+                const more = n ? ` יחד עם ${n === 1 ? 'המסמך שלו' : `${n} המסמכים והקישורים שלו`}` : '';
+                if (await confirmDelete(`למחוק את הטיול "${trip.title}"${more}?`)) {
+                  deleteTripDocs(familyId, trip.id).catch(() => {});
+                  deleteTripLinks(familyId, trip.id).catch(() => {});
+                  deleteTrip(familyId, trip.id);
+                  onBack();
+                }
+              }}
+            >
+              מחיקת הטיול
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="trip-cat">
+          <h2 className="cat-head">
+            <span className="cat-icon small" aria-hidden="true">{catInfo?.icon}</span>
+            {catInfo?.label}
+          </h2>
+          <button className="primary" onClick={() => setAdding(true)}>
+            + הוספת מסמך
+          </button>
+          {count(cat) === 0 && <p className="empty">{cat === 'itinerary' ? 'עוד אין כאן כלום. אפשר לצרף קובץ, או קישור למסלול החי בגוגל שיטס.' : 'עוד אין כאן מסמכים. מצרפים קובץ (PDF, אקסל, וורד או צילום) או קישור.'}</p>}
           <ul className="trip-docs">
             {links
-              .filter((l) => l.category === c.id)
+              .filter((l) => l.category === cat)
               .sort((x, y) => x.title.localeCompare(y.title, 'he'))
               .map((l) => (
                 <li key={l.id} className="trip-link-item">
@@ -170,7 +212,7 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
                 </li>
               ))}
             {docs
-              .filter((d) => d.category === c.id)
+              .filter((d) => d.category === cat)
               .sort((x, y) => x.title.localeCompare(y.title, 'he'))
               .map((d) => (
                 <li key={d.id}>
@@ -188,28 +230,9 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
               ))}
           </ul>
         </div>
-      ))}
+      )}
 
-      <div className="sheet-actions">
-        <button onClick={onEdit}>עריכת הטיול</button>
-        <button
-          className="danger"
-          onClick={async () => {
-            const n = docs.length + links.length;
-            const more = n ? ` יחד עם ${n === 1 ? 'המסמך שלו' : `${n} המסמכים והקישורים שלו`}` : '';
-            if (await confirmDelete(`למחוק את הטיול "${trip.title}"${more}?`)) {
-              deleteTripDocs(familyId, trip.id).catch(() => {});
-              deleteTripLinks(familyId, trip.id).catch(() => {});
-              deleteTrip(familyId, trip.id);
-              onBack();
-            }
-          }}
-        >
-          מחיקת הטיול
-        </button>
-      </div>
-
-      {adding && <AddDocSheet tripId={trip.id} online={online} onClose={() => setAdding(false)} />}
+      {adding && cat && <AddDocSheet tripId={trip.id} category={cat} online={online} onClose={() => setAdding(false)} />}
       {linkShown && <LinkSheet link={linkShown} onClose={() => setEditLink(null)} />}
       {shown && <DocSheet doc={shown} pages={(pages ?? []).filter((p) => p.docId === shown.id).sort((a, b) => a.n - b.n)} url={urls.get(shown.id)} online={online} onClose={() => setOpenDoc(null)} />}
     </section>
@@ -268,12 +291,12 @@ function useOriginalUrls(docs: TripDoc[], online: boolean) {
   return urls;
 }
 
-function AddDocSheet({ tripId, online, onClose }: { tripId: string; online: boolean; onClose: () => void }) {
+function AddDocSheet({ tripId, category: start, online, onClose }: { tripId: string; category: TripCategory; online: boolean; onClose: () => void }) {
   const { familyId } = useFamily();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<TripCategory>('flights');
+  const [category, setCategory] = useState<TripCategory>(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // A file to upload, or a link (e.g. the live Google Sheets itinerary) to keep.
@@ -329,7 +352,6 @@ function AddDocSheet({ tripId, online, onClose }: { tripId: string; online: bool
               onClick={() => {
                 setMode(m);
                 setError('');
-                if (m === 'link' && category === 'flights') setCategory('itinerary');
               }}
             >
               {m === 'file' ? 'קובץ' : 'קישור (למשל גוגל שיטס)'}
@@ -374,13 +396,7 @@ function AddDocSheet({ tripId, online, onClose }: { tripId: string; online: bool
         </label>
         <div>
           <span className="field-label">קטגוריה</span>
-          <div className="chips" role="group" aria-label="קטגוריה">
-            {TRIP_CATEGORIES.map((c) => (
-              <button type="button" key={c.id} className={category === c.id ? 'chip on' : 'chip'} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
-                {c.label}
-              </button>
-            ))}
-          </div>
+          <CategoryPicker value={category} onChange={setCategory} />
         </div>
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
@@ -462,13 +478,7 @@ function DocSheet({ doc, pages, url, online, onClose }: { doc: TripDoc; pages: Q
               <span className="field-label">שם המסמך</span>
               <input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
             </label>
-            <div className="chips" role="group" aria-label="קטגוריה">
-              {TRIP_CATEGORIES.map((c) => (
-                <button type="button" key={c.id} className={category === c.id ? 'chip on' : 'chip'} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
-                  {c.label}
-                </button>
-              ))}
-            </div>
+            <CategoryPicker value={category} onChange={setCategory} />
             <div className="sheet-actions">
               <button className="primary" disabled={!title.trim()}>שמירה</button>
               <button type="button" onClick={() => setEditing(false)}>ביטול</button>
@@ -531,13 +541,7 @@ function LinkSheet({ link, onClose }: { link: TripLink; onClose: () => void }) {
           <input dir="ltr" type="text" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
         {!good && url.trim() !== '' && <p className="error">צריך כתובת מלאה שמתחילה ב־https://</p>}
-        <div className="chips" role="group" aria-label="קטגוריה">
-          {TRIP_CATEGORIES.map((c) => (
-            <button type="button" key={c.id} className={category === c.id ? 'chip on' : 'chip'} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
-              {c.label}
-            </button>
-          ))}
-        </div>
+        <CategoryPicker value={category} onChange={setCategory} />
         <div className="sheet-actions">
           <button className="primary" disabled={!good || !title.trim()}>שמירה</button>
           <button
@@ -627,3 +631,19 @@ function TripForm({ trip, onDone }: { trip: Trip | null; onDone: (openId?: strin
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString('he-IL', { month: 'long' }));
+
+/** The categories as a grid of tiles, each with its picture. */
+function CategoryPicker({ value, onChange }: { value: TripCategory; onChange: (c: TripCategory) => void }) {
+  return (
+    <div className="cat-pick" role="group" aria-label="קטגוריה">
+      {TRIP_CATEGORIES.map((c) => (
+        <button type="button" key={c.id} className={value === c.id ? 'on' : ''} aria-pressed={value === c.id} onClick={() => onChange(c.id)}>
+          <span className="cat-icon small" aria-hidden="true">
+            {c.icon}
+          </span>
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
+}
