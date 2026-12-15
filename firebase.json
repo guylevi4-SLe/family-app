@@ -90,7 +90,10 @@
       ]
     }
   ],
-  "storage": {
-    "rules": "storage.rules"
-  }
+  "storage": [
+    {
+      "target": "files",
+      "rules": "storage.rules"
+    }
+  ]
 }
