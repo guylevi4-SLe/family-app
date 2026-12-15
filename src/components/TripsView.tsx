@@ -7,6 +7,7 @@ import {
   TRIP_CATEGORIES,
   byGroup,
   categoryLabel,
+  cleanGroup,
   groupsIn,
   deleteTripDoc,
   deleteTripDocs,
@@ -117,6 +118,54 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
   const [cat, setCat] = useState<TripCategory | null>(null);
   const catInfo = TRIP_CATEGORIES.find((c) => c.id === cat);
   const groupsFor = (c: TripCategory) => groupsIn([...docs, ...links], c);
+  // A category's (or a group's) documents and links, in one list.
+  const itemsOf = (c: TripCategory, g: string | null) =>
+    [
+      ...links.filter((l) => l.category === c).map((l) => ({ title: l.title, group: l.group, l, d: undefined })),
+      ...docs.filter((d) => d.category === c).map((d) => ({ title: d.title, group: d.group, d, l: undefined })),
+    ].filter((it) => g === null || cleanGroup(it.group) === g);
+  const list = (items: ReturnType<typeof itemsOf>, label?: string) => (
+    <ul className="trip-docs" aria-label={label}>
+      {items.map(({ l, d }) =>
+        l ? (
+          <li key={l.id} className="trip-link-item">
+            {/* Opens the live file or site itself (in Google Sheets, on a phone that has it). */}
+            <a className="trip-doc trip-link" href={l.url} target="_blank" rel="noopener noreferrer">
+              <span className="doc-thumb doc-kind" aria-hidden="true">
+                <Link2 size={22} />
+                <span>קישור</span>
+              </span>
+              <span className="bday-main">
+                <strong>{l.title}</strong>
+                <span className="muted">{linkKind(l.url)}{online ? '' : ' · צריך קליטה'}</span>
+              </span>
+              {l.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
+            </a>
+            <button className="icon-button link-edit" aria-label={`עריכת הקישור ${l.title}`} onClick={() => setEditLink(l.id)}>
+              <Pencil size={18} />
+            </button>
+          </li>
+        ) : d ? (
+          <li key={d.id}>
+            <button className="trip-doc" onClick={() => setOpenDoc(d.id)}>
+              <DocThumb doc={d} page={pages?.find((p) => p.docId === d.id && p.n === 0)} />
+              <span className="bday-main">
+                <strong>{d.title}</strong>
+                <span className="muted">
+                  {kindLabel(d.contentType)} · {sizeLabel(d.size)}
+                </span>
+              </span>
+              {d.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
+            </button>
+          </li>
+        ) : null,
+      )}
+    </ul>
+  );
+  const [grp, setGrp] = useState<string | null>(null);
+  const grouped = cat ? byGroup(itemsOf(cat, null)) : [];
+  const groups = grouped.filter((x) => x.group !== '');
+  const loose = grouped.find((x) => x.group === '')?.items ?? [];
   const count = (id: string) => docs.filter((d) => d.category === id).length + links.filter((l) => l.category === id).length;
   const linkShown = links.find((l) => l.id === editLink);
   const shown = docs.find((d) => d.id === openDoc);
@@ -125,8 +174,8 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
 
   return (
     <section className="trip-page" aria-label={trip.title}>
-      <button className="link muted trip-back" onClick={() => (cat ? setCat(null) : onBack())}>
-        → {cat ? trip.title : 'כל הטיולים'}
+      <button className="link muted trip-back" onClick={() => (grp !== null ? setGrp(null) : cat ? setCat(null) : onBack())}>
+        → {grp !== null ? catInfo?.label : cat ? trip.title : 'כל הטיולים'}
       </button>
       {cat === null ? (
         <>
@@ -150,7 +199,7 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
               const n = count(c.id);
               return (
                 <li key={c.id}>
-                  <button className="cat-tile" onClick={() => setCat(c.id)}>
+                  <button className="cat-tile" onClick={() => { setCat(c.id); setGrp(null); }}>
                     <span className="cat-icon" aria-hidden="true">
                       {c.icon}
                       {n > 0 && <span className="cat-count">{n}</span>}
@@ -185,60 +234,39 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
         <div className="trip-cat">
           <h2 className="cat-head">
             <span className="cat-icon small" aria-hidden="true">{catInfo?.icon}</span>
-            {catInfo?.label}
+            {grp ?? catInfo?.label}
           </h2>
           <button className="primary" onClick={() => setAdding(true)}>
             + הוספת מסמך
           </button>
-          {count(cat) === 0 && <p className="empty">{cat === 'itinerary' ? 'עוד אין כאן כלום. אפשר לצרף קובץ, או קישור למסלול החי בגוגל שיטס.' : 'עוד אין כאן מסמכים. מצרפים קובץ (PDF, אקסל, וורד או צילום) או קישור.'}</p>}
-          {byGroup([
-            ...links.filter((l) => l.category === cat).map((l) => ({ title: l.title, group: l.group, l, d: undefined })),
-            ...docs.filter((d) => d.category === cat).map((d) => ({ title: d.title, group: d.group, d, l: undefined })),
-          ]).map(({ group, items }) => (
-            <div key={group || '-'} className="trip-group">
-              {group && <h3>{group}</h3>}
-              <ul className="trip-docs" aria-label={group || catInfo?.label}>
-                {items.map(({ l, d }) =>
-                  l ? (
-                    <li key={l.id} className="trip-link-item">
-                      {/* Opens the live file or site itself (in Google Sheets, on a phone that has it). */}
-                      <a className="trip-doc trip-link" href={l.url} target="_blank" rel="noopener noreferrer">
-                        <span className="doc-thumb doc-kind" aria-hidden="true">
-                          <Link2 size={22} />
-                          <span>קישור</span>
+          {(grp !== null ? itemsOf(cat, grp).length : count(cat)) === 0 && <p className="empty">{cat === 'itinerary' ? 'עוד אין כאן כלום. אפשר לצרף קובץ, או קישור למסלול החי בגוגל שיטס.' : 'עוד אין כאן מסמכים. מצרפים קובץ (PDF, אקסל, וורד או צילום) או קישור.'}</p>}
+          {grp !== null ? (
+            list(byGroup(itemsOf(cat, grp)).flatMap((x) => x.items), grp)
+          ) : (
+            <>
+              {groups.length > 0 && (
+                <ul className="cat-grid" aria-label="קבוצות">
+                  {groups.map(({ group, items }) => (
+                    <li key={group}>
+                      <button className="cat-tile" onClick={() => setGrp(group)}>
+                        <span className="cat-icon" aria-hidden="true">
+                          {catInfo?.icon}
+                          <span className="cat-count">{items.length}</span>
                         </span>
-                        <span className="bday-main">
-                          <strong>{l.title}</strong>
-                          <span className="muted">{linkKind(l.url)}{online ? '' : ' · צריך קליטה'}</span>
-                        </span>
-                        {l.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
-                      </a>
-                      <button className="icon-button link-edit" aria-label={`עריכת הקישור ${l.title}`} onClick={() => setEditLink(l.id)}>
-                        <Pencil size={18} />
+                        <span className="cat-label">{group}</span>
+                        <span className="visually-hidden">{items.length === 1 ? ', פריט אחד' : `, ${items.length} פריטים`}</span>
                       </button>
                     </li>
-                  ) : d ? (
-                    <li key={d.id}>
-                      <button className="trip-doc" onClick={() => setOpenDoc(d.id)}>
-                        <DocThumb doc={d} page={pages?.find((p) => p.docId === d.id && p.n === 0)} />
-                        <span className="bday-main">
-                          <strong>{d.title}</strong>
-                          <span className="muted">
-                            {kindLabel(d.contentType)} · {sizeLabel(d.size)}
-                          </span>
-                        </span>
-                        {d.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
-                      </button>
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-            </div>
-          ))}
+                  ))}
+                </ul>
+              )}
+              {loose.length > 0 && list(loose, groups.length ? 'בלי קבוצה' : catInfo?.label)}
+            </>
+          )}
         </div>
       )}
 
-      {adding && cat && <AddDocSheet tripId={trip.id} category={cat} groupsFor={groupsFor} online={online} onClose={() => setAdding(false)} />}
+      {adding && cat && <AddDocSheet tripId={trip.id} category={cat} group={grp ?? ''} groupsFor={groupsFor} online={online} onClose={() => setAdding(false)} />}
       {linkShown && <LinkSheet link={linkShown} groupsFor={groupsFor} onClose={() => setEditLink(null)} />}
       {shown && <DocSheet doc={shown} groupsFor={groupsFor} pages={(pages ?? []).filter((p) => p.docId === shown.id).sort((a, b) => a.n - b.n)} url={urls.get(shown.id)} online={online} onClose={() => setOpenDoc(null)} />}
     </section>
@@ -297,13 +325,13 @@ function useOriginalUrls(docs: TripDoc[], online: boolean) {
   return urls;
 }
 
-function AddDocSheet({ tripId, category: start, groupsFor, online, onClose }: { tripId: string; category: TripCategory; groupsFor: (c: TripCategory) => string[]; online: boolean; onClose: () => void }) {
+function AddDocSheet({ tripId, category: start, group: startGroup, groupsFor, online, onClose }: { tripId: string; category: TripCategory; group: string; groupsFor: (c: TripCategory) => string[]; online: boolean; onClose: () => void }) {
   const { familyId } = useFamily();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<TripCategory>(start);
-  const [group, setGroup] = useState('');
+  const [group, setGroup] = useState(startGroup);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // A file to upload, or a link (e.g. the live Google Sheets itinerary) to keep.
