@@ -1386,7 +1386,7 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .list-hero.tinted .list-emoji { background: color-mix(in srgb, var(--list-color) 22%, #fff); border: 2px solid var(--list-color); }
 .list-picture img { width: 32px; height: 32px; }
 .list-hero.tinted .list-emoji .list-icon { color: #fff; }
-.color-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.color-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .color-pick button { min-height: 48px; border-radius: 14px; border: 3px solid transparent; }
 .color-pick button.on { border-color: var(--text); box-shadow: 0 0 0 2px #fff inset; }
 .cat-img { display: block; width: 46px; height: 46px; object-fit: contain; }

@@ -105,3 +105,12 @@ describe('suitcase picture in the list color', () => {
     expect(luggageIn(undefined)).not.toContain('#d81b60');
   });
 });
+
+describe('suitcase colors', () => {
+  it('offers black, in a shade that still shows the suitcase', () => {
+    const black = PACK_COLORS.find((c) => c.name === 'שחור');
+    expect(black?.value).toBe('#333333');
+    expect(new Set(PACK_COLORS.map((c) => c.value)).size).toBe(PACK_COLORS.length);
+    expect(decodeURIComponent(luggageIn('#333333').split(',')[1])).toContain('#333333');
+  });
+});

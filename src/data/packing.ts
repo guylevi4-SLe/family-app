@@ -24,6 +24,7 @@ export const PACK_COLORS = [
   { name: 'טורקיז', value: '#00897b' },
   { name: 'אדום', value: '#e53935' },
   { name: 'צהוב', value: '#f9a825' },
+  { name: 'שחור', value: '#333333' },
 ] as const;
 const isPackColor = (c: string | undefined) => PACK_COLORS.some((p) => p.value === c);
 
