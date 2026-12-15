@@ -1374,7 +1374,7 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .trip-group { display: grid; gap: 8px; }
 .trip-group h3 { margin: 6px 0 0; font-size: 1rem; color: var(--muted); }
 .group-pick { display: grid; gap: 8px; }
-.pack-thumb { display: grid; place-items: center; background: color-mix(in srgb, var(--list-color) 22%, #fff); border: 2px solid var(--list-color); }
+.pack-thumb { display: grid; place-items: center; background: color-mix(in srgb, var(--list-color) 10%, #fff); border: 2px solid var(--list-color); }
 .pack-thumb .cat-img { width: 34px; height: 34px; }
 .pack-all { display: grid; gap: 4px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); border-inline-start: 6px solid var(--list-color, var(--line)); }
 .pack-all h3 { margin: 0 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1.1rem; }

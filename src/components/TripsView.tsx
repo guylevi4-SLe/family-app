@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CloudOff, FileText, Link2, Pencil, Plane } from 'lucide-react';
-import { TRIP_ICON } from './tripIcons';
+import { TRIP_ICON, luggageIn } from './tripIcons';
 import { addTrip, deleteTrip, splitTrips, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
 import {
   ACCEPT,
@@ -183,7 +183,7 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
     return (
       <section className="trip-page" aria-label={trip.title}>
         {packOpen ? (
-          <ListDetail list={packOpen} entries={entries.filter((e) => e.listId === packOpen.id).sort((a, b) => a.order - b.order)} onBack={() => setPack('menu')} backLabel="במזוודה" color={packColors(packLists).get(packOpen.id)} colors={PACK_COLORS} picture={TRIP_ICON.luggage} />
+          <ListDetail list={packOpen} entries={entries.filter((e) => e.listId === packOpen.id).sort((a, b) => a.order - b.order)} onBack={() => setPack('menu')} backLabel="במזוודה" color={packColors(packLists).get(packOpen.id)} colors={PACK_COLORS} picture={luggageIn(packColors(packLists).get(packOpen.id))} />
         ) : (
           <PackingPage trip={trip} lists={packLists} entries={entries} showAll={pack === 'all'} onOpen={setPack} onBack={() => setPack(pack === 'menu' ? null : 'menu')} />
         )}
@@ -761,7 +761,7 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
           return (
             <section key={l.id} className="pack-all" aria-label={l.title} style={{ '--list-color': colors.get(l.id) } as CSSProperties}>
               <h3>
-                <span className="pack-swatch" aria-hidden="true"><img className="cat-img" src={TRIP_ICON['luggage']} alt="" /></span>
+                <span className="pack-swatch" aria-hidden="true"><img className="cat-img" src={luggageIn(colors.get(l.id))} alt="" /></span>
                 <bdi>{l.title}</bdi>
                 <span className="muted">{packedLabel(rows)}</span>
               </h3>
@@ -815,7 +815,7 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
                   <li key={l.id}>
                     <button className="trip-doc" onClick={() => onOpen(l.id)}>
                       <span className="doc-thumb pack-thumb" aria-hidden="true" style={{ '--list-color': colors.get(l.id) } as CSSProperties}>
-                        <img className="cat-img" src={TRIP_ICON['luggage']} alt="" />
+                        <img className="cat-img" src={luggageIn(colors.get(l.id))} alt="" />
                       </span>
                       <span className="bday-main">
                         <strong><bdi>{l.title}</bdi></strong>
