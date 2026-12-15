@@ -1,6 +1,6 @@
 import { BrandLogo } from './BrandLogo';
 import { useEffect, useMemo, useState } from 'react';
-import { useComments, useTargetComments, useItemPhotos, useDoc, useEvents, useItems, useMembers, useOnline, usePendingRequests, useSchedules, useTasks, useLists, useListEntries, useBirthdays, usePrivateNotes } from '../data/hooks';
+import { useComments, useTargetComments, useItemPhotos, useDoc, useEvents, useItems, useMembers, useOnline, usePendingRequests, useSchedules, useTasks, useLists, useListEntries, useBirthdays, usePrivateNotes, useTrips } from '../data/hooks';
 import type { Member } from '../data/family';
 import { commentKey, type TargetType } from '../data/comments';
 import { ShoppingList, type ShopPage } from './ShoppingList';
@@ -12,6 +12,7 @@ import { ChatView } from './ChatView';
 import { ScheduleSheet } from './ScheduleSheet';
 import { ListsView } from './ListsView';
 import { BirthdaysSheet } from './BirthdaysSheet';
+import { TripsView } from './TripsView';
 import { ErrorBoundary } from './ErrorBoundary';
 import { defaultScheduleUid } from '../data/schedules';
 import { Icon, type IconName } from './Icon';
@@ -24,14 +25,15 @@ interface Family {
   deptOrder: string[];
 }
 
-export type View = 'home' | 'list' | 'calendar' | 'lists' | 'chat';
+/** 'trips' opens from its home square; it has no place in the bottom bar. */
+export type View = 'home' | 'list' | 'calendar' | 'lists' | 'chat' | 'trips';
 /** Where a screen can be opened: the bottom-bar screens, plus the calendar's tasks side and the shopping squares ('list' is the list itself). */
 export type Screen = View | 'tasks' | 'shop';
 
 /** How many chat messages are read at a time (the rest load on request). */
 const CHAT_PAGE = 50;
 
-const VIEWS: { id: View; label: string; icon: IconName }[] = [
+const VIEWS: { id: Exclude<View, 'trips'>; label: string; icon: IconName }[] = [
   { id: 'home', label: 'בית', icon: 'home' },
   { id: 'list', label: 'קניות', icon: 'cart' },
   { id: 'lists', label: 'פתקים', icon: 'list' },
@@ -74,6 +76,8 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
   // The lists screen: the library (null), "פתקים כלליים" ('') or a folder.
   const [noteFolder, setNoteFolder] = useState<string | null>(null);
   const birthdays = useBirthdays(familyId);
+  const trips = useTrips(familyId);
+  const [tripId, setTripId] = useState<string | null>(null);
   // undefined: closed; null: the whole book; an id: that birthday.
   const [birthdayOpen, setBirthdayOpen] = useState<string | null | undefined>(undefined);
   const [birthdayNew, setBirthdayNew] = useState<{ day: number; month: number } | undefined>(undefined);
@@ -89,6 +93,7 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
   const [tasksOpen, setTasksOpen] = useState(firstScreen === 'tasks');
   const go = (s: Screen) => {
     setTasksOpen(s === 'tasks');
+    if (s === 'trips') setTripId(null);
     if (s === 'list' || s === 'shop') setShopPage(s === 'shop' ? 'menu' : 'list');
     setView(viewOf(s));
   };
@@ -143,7 +148,7 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
   // Swipe sideways to move between the bottom-bar screens. Deliberately firm:
   // a long, fast, clearly horizontal swipe, never inside sheets, inputs or
   // things that scroll sideways, so scrolling a list never switches screens.
-  const overlayOpen = Boolean(thread || settingsOpen || scheduleFor || birthdayOpen !== undefined);
+  const overlayOpen = Boolean(thread || settingsOpen || scheduleFor || birthdayOpen !== undefined || view === 'trips');
   useEffect(() => {
     if (overlayOpen) return;
     let start: { x: number; y: number; t: number } | null = null;
@@ -213,9 +218,9 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
 
   const itemPhotos = useItemPhotos(familyId);
 
-  const pendingCount = [items, tasks, events, comments, lists, listEntries, birthdays].reduce((n, rows) => n + (rows?.filter((r) => r.pending).length ?? 0), 0);
+  const pendingCount = [items, tasks, events, comments, lists, listEntries, birthdays, trips].reduce((n, rows) => n + (rows?.filter((r) => r.pending).length ?? 0), 0);
   const requestCount = requests?.length ?? 0;
-  const title = VIEWS.find((v) => v.id === view)!.label;
+  const title = view === 'trips' ? 'טיולים' : VIEWS.find((v) => v.id === view)!.label;
 
   // The chat counts as read up to its newest message whenever it is open;
   // on a phone that never opened it, everything already there counts as read.
@@ -278,13 +283,14 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
         )}
 
         <ErrorBoundary resetKey={view}>
-        {view === 'home' && <Dashboard items={items} tasks={tasks} events={events} schedules={schedules} lists={lists} birthdays={birthdays} unreadChat={unreadChat} go={go} openSchedule={setScheduleFor} openList={(id) => { setListId(id); if (!id) setNoteFolder(null); setView('lists'); }} />}
+        {view === 'home' && <Dashboard items={items} trips={trips} events={events} schedules={schedules} lists={lists} birthdays={birthdays} unreadChat={unreadChat} go={go} openSchedule={setScheduleFor} openList={(id) => { setListId(id); if (!id) setNoteFolder(null); setView('lists'); }} />}
         {view === 'list' && <ShoppingList familyId={familyId} familyName={family?.name} items={items} deptOrder={family?.deptOrder} page={shopPage} setPage={setShopPage} />}
         {view === 'calendar' && (
           <main className="list-page planner">
             <CalendarView events={events} tasks={tasks} birthdays={birthdays} openBirthdays={(id, newOn) => { setBirthdayNew(newOn); setBirthdayOpen(id); }} tasksOpen={tasksOpen} setTasksOpen={setTasksOpen} openSchedule={() => setScheduleFor(defaultScheduleUid(schedules, (members ?? []).map((m) => m.id), me.id))} />
           </main>
         )}
+        {view === 'trips' && <TripsView trips={trips} openId={tripId} setOpenId={setTripId} />}
         {view === 'lists' && <ListsView lists={lists} entries={listEntries} openId={listId} setOpenId={setListId} folder={noteFolder} setFolder={setNoteFolder} />}
         {view === 'chat' && <ChatView comments={comments} hasOlder={(comments?.length ?? 0) >= chatSize} showOlder={() => setChatSize((n) => n + CHAT_PAGE)} items={items} tasks={tasks} events={events} lists={lists} listEntries={listEntries} go={go} openList={(id) => { setListId(id); setView('lists'); }} />}
         </ErrorBoundary>

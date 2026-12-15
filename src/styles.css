@@ -1322,3 +1322,19 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .emoji-choices button,
 :root[data-palette] .emoji-choices button { min-height: 40px; padding: 0; font-size: 22px; background: none; border: 1px solid transparent; box-shadow: none; }
 .emoji-choices button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- trips ---------- */
+.trips-page { display: grid; gap: 12px; align-content: start; padding-top: 12px; }
+.trip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.trip-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 64px; border-radius: 16px; background: var(--surface); text-align: start; }
+.trip-row.now { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.trip-list.past .trip-row { opacity: 0.75; }
+.past-toggle { justify-self: start; }
+.trip-page { display: grid; gap: 12px; }
+.trip-back { justify-self: start; }
+.trip-card { display: grid; gap: 4px; }
+.trip-card h2 { margin: 0; display: flex; align-items: center; }
+.trip-soon { margin: 0; font-size: 0.92rem; }
+.trip-form { display: grid; gap: 12px; }
+.trip-date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.trip-date-row input { width: 100%; }

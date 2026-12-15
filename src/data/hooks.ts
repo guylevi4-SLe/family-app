@@ -21,6 +21,7 @@ import type { Comment } from './comments';
 import type { ItemPhoto } from './itemPhotos';
 import { noteFilesQuery, privateNotesQuery, type FamilyList, type ListEntry, type NoteFile } from './lists';
 import type { Birthday } from './birthdays';
+import type { Trip } from './trips';
 import type { Schedule } from './schedules';
 import type { Invite, JoinRequest, Member } from './family';
 
@@ -236,6 +237,15 @@ export function useBirthdays(fid: string) {
     `birthdays/${fid}`,
     () => collection(db, 'families', fid, 'birthdays'),
     (id, d, pending) => ({ id, ...(d as Omit<Birthday, 'id' | 'pending'>), pending }),
+  );
+}
+
+/** The family's trips abroad. */
+export function useTrips(fid: string) {
+  return useQuery<Trip>(
+    `trips/${fid}`,
+    () => collection(db, 'families', fid, 'trips'),
+    (id, d, pending) => ({ id, ...(d as Omit<Trip, 'id' | 'pending'>), pending }),
   );
 }
 

@@ -606,6 +606,34 @@ describe('birthdays', () => {
   });
 });
 
+describe('trips', () => {
+  it('members plan trips with valid dates; other families cannot see or touch them', async () => {
+    const T = { title: 'יוון', destination: 'אתונה', startDate: '2027-01-03', endDate: '2027-01-10', createdBy: 'dad', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'dad' };
+    const ref = (id: string, who: Who = 'dad') => doc(db(who), 'families', 'levi', 'trips', id);
+    await createInvite('dad', 'levi', 'CODE30', 'child');
+    await requestToJoin('daughter', 'levi', 'CODE30', 'child');
+    await approve('dad', 'levi', 'daughter', 'child');
+    await assertSucceeds(setDoc(ref('t1'), T));
+    await assertSucceeds(setDoc(ref('t2'), { ...T, endDate: T.startDate }));
+    await assertFails(setDoc(ref('x'), { ...T, endDate: '2027-01-02' }));
+    await assertFails(setDoc(ref('x'), { ...T, startDate: '3.1.2027' }));
+    await assertFails(setDoc(ref('x'), { ...T, title: '' }));
+    await assertFails(setDoc(ref('x'), { ...T, extra: 1 }));
+    await assertFails(setDoc(ref('x', 'daughter'), { ...T, updatedBy: 'daughter' }));
+    // Another member edits it, but cannot claim to have created it.
+    await assertSucceeds(updateDoc(ref('t1', 'daughter'), { destination: 'כרתים', updatedAt: serverTimestamp(), updatedBy: 'daughter' }));
+    await assertFails(updateDoc(ref('t1', 'daughter'), { createdBy: 'daughter', updatedAt: serverTimestamp(), updatedBy: 'daughter' }));
+    // Family separation: the neighbor's family sees nothing and changes nothing.
+    await assertFails(getDoc(ref('t1', 'neighbor')));
+    await assertFails(getDocs(collection(db('neighbor'), 'families', 'levi', 'trips')));
+    await assertFails(setDoc(ref('y', 'neighbor'), { ...T, createdBy: 'neighbor', updatedBy: 'neighbor' }));
+    await assertFails(updateDoc(ref('t1', 'neighbor'), { title: 'x', updatedAt: serverTimestamp(), updatedBy: 'neighbor' }));
+    await assertFails(deleteDoc(ref('t1', 'neighbor')));
+    await assertFails(getDoc(doc(db('stranger'), 'families', 'levi', 'trips', 't1')));
+    await assertSucceeds(deleteDoc(ref('t2', 'daughter')));
+  });
+});
+
 describe('notification devices', () => {
   it('only the owner registers or reads their phones', async () => {
     const d = { token: 'fcm-token', platform: 'ios', createdAt: serverTimestamp() };
