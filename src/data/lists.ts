@@ -29,6 +29,8 @@ export interface FamilyList {
   salt?: string;
   /** A note locked by the folder it sits in: that folder's id (its salt is the note's salt). */
   lockFolder?: string;
+  /** A trip's suitcase list ("המזוודה של גיא"): shown only inside that trip. */
+  tripId?: string;
   createdBy: string;
   createdAt?: Timestamp | null;
   pending: boolean;

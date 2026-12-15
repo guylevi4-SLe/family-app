@@ -721,6 +721,20 @@ describe('trip links', () => {
   });
 });
 
+describe('suitcase lists', () => {
+  it('a list may belong to an existing trip of the family, and stays with it', async () => {
+    await setDoc(doc(db('dad'), 'families', 'levi', 'trips', 't1'), { title: 'יוון', destination: '', startDate: '2027-01-03', endDate: '2027-01-10', createdBy: 'dad', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'dad' });
+    const L = { title: 'המזוודה של גיא', emoji: 'i:luggage', tripId: 't1', categories: ['מסמכים'], createdBy: 'dad', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'dad' };
+    const ref = (who: Who, id = 'p1') => doc(db(who), 'families', 'levi', 'lists', id);
+    await assertSucceeds(setDoc(ref('dad'), L));
+    await assertFails(setDoc(ref('dad', 'p2'), { ...L, tripId: 'no-such-trip' }));
+    await assertFails(updateDoc(ref('dad'), { tripId: 'other', updatedBy: 'dad', updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref('dad'), { title: 'גיא', updatedBy: 'dad', updatedAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(db('dad'), 'families', 'levi', 'listEntries', 'e1'), { listId: 'p1', text: 'דרכון', done: false, order: 1, category: 'מסמכים', updatedAt: serverTimestamp(), updatedBy: 'dad' }));
+    await assertFails(getDoc(ref('neighbor')));
+  });
+});
+
 describe('notification devices', () => {
   it('only the owner registers or reads their phones', async () => {
     const d = { token: 'fcm-token', platform: 'ios', createdAt: serverTimestamp() };

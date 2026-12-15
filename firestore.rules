@@ -272,7 +272,10 @@ service cloud.firestore {
       match /lists/{listId} {
         allow read: if isMember(fid);
         allow create, update: if isMember(fid)
-          && onlyKeys(['title', 'emoji', 'categories', 'kind', 'body', 'pinned', 'rank', 'parentId', 'locked', 'salt', 'lockFolder', 'createdBy', 'createdAt', 'updatedAt', 'updatedBy'])
+          && onlyKeys(['title', 'emoji', 'categories', 'kind', 'body', 'pinned', 'rank', 'parentId', 'locked', 'salt', 'lockFolder', 'tripId', 'createdBy', 'createdAt', 'updatedAt', 'updatedBy'])
+          // A trip's suitcase list belongs to an existing trip, and stays with it.
+          && (!('tripId' in data()) || (shortString(data().tripId, 64) && exists(/databases/$(database)/documents/families/$(fid)/trips/$(data().tripId))))
+          && (resource == null || data().get('tripId', '') == resource.data.get('tripId', ''))
           && shortString(data().title, 60) && data().title.size() > 0
           && shortString(data().emoji, 16)
           && (!('categories' in data()) || (data().categories is list && data().categories.size() <= 30))

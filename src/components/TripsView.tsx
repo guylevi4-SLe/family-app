@@ -30,9 +30,12 @@ import { useFamily } from './FamilyContext';
 import { InlineIcon } from './ChatIcons';
 import { confirmDelete } from './ConfirmSheet';
 import { ZoomViewer } from './ZoomViewer';
+import { ListDetail } from './ListsView';
+import { setEntryDone, type FamilyList, type ListEntry } from '../data/lists';
+import { createPackingList, deleteTripLists, inListOrder, packedLabel } from '../data/packing';
 
 /** The family's trips abroad: those ahead first, a trip opens on its own page. */
-export function TripsView({ trips, docs, links, openId, setOpenId }: { trips: Trip[] | undefined; docs: TripDoc[] | undefined; links: TripLink[] | undefined; openId: string | null; setOpenId: (id: string | null) => void }) {
+export function TripsView({ trips, docs, links, packLists, entries, openId, setOpenId }: { trips: Trip[] | undefined; docs: TripDoc[] | undefined; links: TripLink[] | undefined; packLists: FamilyList[] | undefined; entries: ListEntry[] | undefined; openId: string | null; setOpenId: (id: string | null) => void }) {
   const [editing, setEditing] = useState<Trip | 'new' | null>(null);
   const [showPast, setShowPast] = useState(false);
   const open = openId ? trips?.find((t) => t.id === openId) : undefined;
@@ -41,7 +44,7 @@ export function TripsView({ trips, docs, links, openId, setOpenId }: { trips: Tr
   return (
     <main className="list-page trips-page">
       {open ? (
-        <TripPage key={open.id} trip={open} docs={(docs ?? []).filter((d) => d.tripId === open.id)} links={(links ?? []).filter((l) => l.tripId === open.id)} onBack={() => setOpenId(null)} onEdit={() => setEditing(open)} />
+        <TripPage key={open.id} trip={open} docs={(docs ?? []).filter((d) => d.tripId === open.id)} links={(links ?? []).filter((l) => l.tripId === open.id)} packLists={(packLists ?? []).filter((l) => l.tripId === open.id)} entries={entries ?? []} onBack={() => setOpenId(null)} onEdit={() => setEditing(open)} />
       ) : (
         <>
           <button className="primary" onClick={() => setEditing('new')}>
@@ -106,7 +109,7 @@ function TripRow({ trip, onOpen }: { trip: Trip; onOpen: () => void }) {
   );
 }
 
-function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: TripDoc[]; links: TripLink[]; onBack: () => void; onEdit: () => void }) {
+function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { trip: Trip; docs: TripDoc[]; links: TripLink[]; packLists: FamilyList[]; entries: ListEntry[]; onBack: () => void; onEdit: () => void }) {
   const { familyId } = useFamily();
   const online = useOnline();
   const pages = useTripPages(familyId, trip.id);
@@ -163,6 +166,9 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
     </ul>
   );
   const [grp, setGrp] = useState<string | null>(null);
+  // The suitcase lists: their menu, all of them together, or one list (by id).
+  const [pack, setPack] = useState<'menu' | 'all' | string | null>(null);
+  const packOpen = packLists.find((l) => l.id === pack);
   const grouped = cat ? byGroup(itemsOf(cat, null)) : [];
   const groups = grouped.filter((x) => x.group !== '');
   const loose = grouped.find((x) => x.group === '')?.items ?? [];
@@ -171,6 +177,17 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
   const shown = docs.find((d) => d.id === openDoc);
   // Links to the originals, fetched while online so a tap opens them at once (also in a new tab on a computer).
   const urls = useOriginalUrls(docs, online);
+
+  if (pack !== null)
+    return (
+      <section className="trip-page" aria-label={trip.title}>
+        {packOpen ? (
+          <ListDetail list={packOpen} entries={entries.filter((e) => e.listId === packOpen.id).sort((a, b) => a.order - b.order)} onBack={() => setPack('menu')} backLabel="במזוודה" />
+        ) : (
+          <PackingPage trip={trip} lists={packLists} entries={entries} showAll={pack === 'all'} onOpen={setPack} onBack={() => setPack(pack === 'menu' ? null : 'menu')} />
+        )}
+      </section>
+    );
 
   return (
     <section className="trip-page" aria-label={trip.title}>
@@ -210,17 +227,28 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
                 </li>
               );
             })}
+            <li>
+              <button className="cat-tile" onClick={() => setPack('menu')}>
+                <span className="cat-icon" aria-hidden="true">
+                  🧳
+                  {packLists.length > 0 && <span className="cat-count">{packLists.length}</span>}
+                </span>
+                <span className="cat-label">במזוודה</span>
+                <span className="visually-hidden">{packLists.length ? `, ${packLists.length === 1 ? 'רשימה אחת' : `${packLists.length} רשימות`}` : ', ריק'}</span>
+              </button>
+            </li>
           </ul>
           <div className="sheet-actions">
             <button onClick={onEdit}>עריכת הטיול</button>
             <button
               className="danger"
               onClick={async () => {
-                const n = docs.length + links.length;
-                const more = n ? ` יחד עם ${n === 1 ? 'המסמך שלו' : `${n} המסמכים והקישורים שלו`}` : '';
+                const n = docs.length + links.length + packLists.length;
+                const more = n ? ` יחד עם ${n === 1 ? 'המסמך שלו' : `${n} המסמכים, הקישורים והרשימות שלו`}` : '';
                 if (await confirmDelete(`למחוק את הטיול "${trip.title}"${more}?`)) {
                   deleteTripDocs(familyId, trip.id).catch(() => {});
                   deleteTripLinks(familyId, trip.id).catch(() => {});
+                  deleteTripLists(familyId, trip.id).catch(() => {});
                   deleteTrip(familyId, trip.id);
                   onBack();
                 }
@@ -704,6 +732,101 @@ function GroupPicker({ value, onChange, groups }: { value: string; onChange: (g:
             </button>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** "במזוודה": each one's suitcase list, a new one from the ready list, or all of them together. */
+function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: Trip; lists: FamilyList[]; entries: ListEntry[]; showAll: boolean; onOpen: (id: string) => void; onBack: () => void }) {
+  const { familyId } = useFamily();
+  const [name, setName] = useState<string | null>(null);
+  const sorted = [...lists].sort((a, b) => a.title.localeCompare(b.title, 'he', { numeric: true }));
+  const rowsOf = (l: FamilyList) => inListOrder(l, entries.filter((e) => e.listId === l.id));
+
+  return (
+    <div className="trip-cat packing">
+      <button className="link muted trip-back" onClick={onBack}>
+        → {showAll ? 'במזוודה' : trip.title}
+      </button>
+      <h2 className="cat-head">
+        <span className="cat-icon small" aria-hidden="true">🧳</span>
+        {showAll ? 'כל המזוודות' : 'במזוודה'}
+      </h2>
+      {showAll ? (
+        sorted.map((l) => {
+          const rows = rowsOf(l);
+          return (
+            <section key={l.id} className="pack-all" aria-label={l.title}>
+              <h3>
+                <bdi>{l.title}</bdi>
+                <span className="muted">{packedLabel(rows)}</span>
+              </h3>
+              {rows.length > 0 && (
+                <ul className="entries">
+                  {rows.map((e) => (
+                    <li key={e.id} className={`entry ${e.done ? 'checked' : ''}`}>
+                      <button className="entry-check" aria-pressed={e.done} onClick={() => setEntryDone(familyId, e.id, !e.done)}>
+                        <span className="box" aria-hidden="true">{e.done ? '✓' : ''}</span>
+                        <span className="name">{e.text}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })
+      ) : (
+        <>
+          {name === null ? (
+            <button className="primary" onClick={() => setName('')}>
+              + רשימה חדשה
+            </button>
+          ) : (
+            <form
+              className="card trip-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!name.trim()) return;
+                onOpen(createPackingList(familyId, trip.id, name));
+              }}
+            >
+              <label>
+                <span className="field-label">שם הרשימה</span>
+                <input value={name} maxLength={60} autoFocus placeholder="למשל: המזוודה של גיא" onChange={(e) => setName(e.target.value)} />
+              </label>
+              <span className="muted link-hint">הרשימה נפתחת עם רשימה מוכנה של דברים לארוז. אפשר להוסיף, למחוק ולשנות.</span>
+              <div className="sheet-actions">
+                <button className="primary" disabled={!name.trim()}>יצירת הרשימה</button>
+                <button type="button" onClick={() => setName(null)}>ביטול</button>
+              </div>
+            </form>
+          )}
+          {lists.length === 0 ? (
+            <p className="empty">עוד אין רשימות. כל אחד יכול לפתוח רשימה משלו, למשל "המזוודה של גיא".</p>
+          ) : (
+            <>
+              <ul className="trip-docs" aria-label="רשימות למזוודה">
+                {sorted.map((l) => (
+                  <li key={l.id}>
+                    <button className="trip-doc" onClick={() => onOpen(l.id)}>
+                      <span className="doc-thumb doc-kind pack-thumb" aria-hidden="true">🧳</span>
+                      <span className="bday-main">
+                        <strong><bdi>{l.title}</bdi></strong>
+                        <span className="muted">{packedLabel(rowsOf(l))}</span>
+                      </span>
+                      {l.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {lists.length > 1 && (
+                <button onClick={() => onOpen('all')}>כל המזוודות ברשימה אחת</button>
+              )}
+            </>
+          )}
+        </>
       )}
     </div>
   );

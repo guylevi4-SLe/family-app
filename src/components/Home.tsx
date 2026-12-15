@@ -74,6 +74,9 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
     [familyLists, privateNotes],
   );
   const listEntries = useListEntries(familyId);
+  // A trip's suitcase lists live with the trip, not among the family's notes and lists.
+  const generalLists = useMemo(() => lists?.filter((l) => !l.tripId), [lists]);
+  const packLists = useMemo(() => lists?.filter((l) => !!l.tripId), [lists]);
   const [listId, setListId] = useState<string | null>(null);
   // The lists screen: the library (null), "פתקים כלליים" ('') or a folder.
   const [noteFolder, setNoteFolder] = useState<string | null>(null);
@@ -289,16 +292,16 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
         )}
 
         <ErrorBoundary resetKey={view}>
-        {view === 'home' && <Dashboard items={items} trips={trips} events={events} schedules={schedules} lists={lists} birthdays={birthdays} unreadChat={unreadChat} go={go} openSchedule={setScheduleFor} openList={(id) => { setListId(id); if (!id) setNoteFolder(null); setView('lists'); }} />}
+        {view === 'home' && <Dashboard items={items} trips={trips} events={events} schedules={schedules} lists={generalLists} birthdays={birthdays} unreadChat={unreadChat} go={go} openSchedule={setScheduleFor} openList={(id) => { setListId(id); if (!id) setNoteFolder(null); setView('lists'); }} />}
         {view === 'list' && <ShoppingList familyId={familyId} familyName={family?.name} items={items} deptOrder={family?.deptOrder} page={shopPage} setPage={setShopPage} />}
         {view === 'calendar' && (
           <main className="list-page planner">
             <CalendarView events={events} tasks={tasks} birthdays={birthdays} openBirthdays={(id, newOn) => { setBirthdayNew(newOn); setBirthdayOpen(id); }} tasksOpen={tasksOpen} setTasksOpen={setTasksOpen} openSchedule={() => setScheduleFor(defaultScheduleUid(schedules, (members ?? []).map((m) => m.id), me.id))} />
           </main>
         )}
-        {view === 'trips' && <TripsView trips={trips} docs={tripDocs} links={tripLinks} openId={tripId} setOpenId={setTripId} />}
-        {view === 'lists' && <ListsView lists={lists} entries={listEntries} openId={listId} setOpenId={setListId} folder={noteFolder} setFolder={setNoteFolder} />}
-        {view === 'chat' && <ChatView comments={comments} hasOlder={(comments?.length ?? 0) >= chatSize} showOlder={() => setChatSize((n) => n + CHAT_PAGE)} items={items} tasks={tasks} events={events} lists={lists} listEntries={listEntries} go={go} openList={(id) => { setListId(id); setView('lists'); }} />}
+        {view === 'trips' && <TripsView trips={trips} docs={tripDocs} links={tripLinks} packLists={packLists} entries={listEntries} openId={tripId} setOpenId={setTripId} />}
+        {view === 'lists' && <ListsView lists={generalLists} entries={listEntries} openId={listId} setOpenId={setListId} folder={noteFolder} setFolder={setNoteFolder} />}
+        {view === 'chat' && <ChatView comments={comments} hasOlder={(comments?.length ?? 0) >= chatSize} showOlder={() => setChatSize((n) => n + CHAT_PAGE)} items={items} tasks={tasks} events={events} lists={generalLists} listEntries={listEntries} go={go} openList={(id) => { setListId(id); setView('lists'); }} />}
         </ErrorBoundary>
 
         {view !== 'trips' && soonTrips.map((t) => <TripPrefetch key={t.id} trip={t} docs={(tripDocs ?? []).filter((d) => d.tripId === t.id)} />)}
