@@ -14,17 +14,51 @@ export const PACKING_TEMPLATE: { category: string; items: string[] }[] = [
 
 export const PACKING_ICON = 'i:luggage';
 
+/** The suitcase colors: each new list takes one not yet used in its trip; anyone can change it. */
+export const PACK_COLORS = [
+  { name: 'כחול', value: '#1e88e5' },
+  { name: 'ורוד', value: '#d81b60' },
+  { name: 'ירוק', value: '#43a047' },
+  { name: 'כתום', value: '#fb8c00' },
+  { name: 'סגול', value: '#8e24aa' },
+  { name: 'טורקיז', value: '#00897b' },
+  { name: 'אדום', value: '#e53935' },
+  { name: 'צהוב', value: '#f9a825' },
+] as const;
+const isPackColor = (c: string | undefined) => PACK_COLORS.some((p) => p.value === c);
+
+/** Each list's color: its own if chosen, else (lists from before colors) the first one still free, in name order. */
+export function packColors(lists: Pick<FamilyList, 'id' | 'title' | 'color'>[]) {
+  const out = new Map<string, string>();
+  const used = new Set<string>();
+  for (const l of lists) if (isPackColor(l.color)) (out.set(l.id, l.color!), used.add(l.color!));
+  const rest = lists.filter((l) => !out.has(l.id)).sort((a, b) => a.title.localeCompare(b.title, 'he', { numeric: true }) || a.id.localeCompare(b.id));
+  rest.forEach((l, i) => {
+    const free = PACK_COLORS.find((p) => !used.has(p.value))?.value ?? PACK_COLORS[(lists.length + i) % PACK_COLORS.length].value;
+    out.set(l.id, free);
+    used.add(free);
+  });
+  return out;
+}
+
+/** The color a new list gets: the first one no list in the trip has. */
+export function nextPackColor(lists: Pick<FamilyList, 'id' | 'title' | 'color'>[]) {
+  const used = new Set(packColors(lists).values());
+  return PACK_COLORS.find((p) => !used.has(p.value))?.value ?? PACK_COLORS[lists.length % PACK_COLORS.length].value;
+}
+
 const listsCol = (fid: string) => collection(db, 'families', fid, 'lists');
 const entriesCol = (fid: string) => collection(db, 'families', fid, 'listEntries');
 const stamp = () => ({ updatedAt: serverTimestamp(), updatedBy: auth.currentUser!.uid });
 
 /** A trip's suitcase list ("המזוודה של גיא"), a checklist filled from the ready list. Works offline. */
-export function createPackingList(fid: string, tripId: string, title: string) {
+export function createPackingList(fid: string, tripId: string, title: string, color: string = PACK_COLORS[0].value) {
   const ref = doc(listsCol(fid));
   setDoc(ref, {
     title: title.trim().slice(0, 60),
     emoji: PACKING_ICON,
     tripId,
+    color,
     categories: PACKING_TEMPLATE.map((c) => c.category),
     createdBy: auth.currentUser!.uid,
     createdAt: serverTimestamp(),

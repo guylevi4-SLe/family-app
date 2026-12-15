@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   LIST_IDEAS,
   MAX_NOTE,
@@ -59,7 +59,7 @@ import { IconPicker, ListIcon, iconEmoji, iconValue } from './ListIcon';
 import { ActionSheet, MoreMenu, type MenuItem } from './MoreMenu';
 import { useDragOrder } from './useDragOrder';
 import { InlineIcon } from './ChatIcons';
-import { ArrowDown, ArrowUp, Receipt, ListPlus, Folder, Paperclip, Search, Users, FolderInput, FolderPlus, KeyRound, ListChecks, Lock, LockOpen, Pencil, Pin, PinOff, Plus, RotateCcw, Shapes, StickyNote, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Receipt, ListPlus, Folder, Paperclip, Search, Users, FolderInput, FolderPlus, KeyRound, ListChecks, Lock, LockOpen, Palette, Pencil, Pin, PinOff, Plus, RotateCcw, Shapes, StickyNote, Trash2 } from 'lucide-react';
 import { LibRow } from './LibRow';
 import { NameField } from './NameField';
 import { FormatBar, NoteBox, NoteView, useLineDir, viewSelection } from './NoteFormat';
@@ -551,17 +551,23 @@ export function ListDetail({
   entries,
   onBack,
   backLabel = 'כל הרשימות',
+  color,
+  colors,
 }: {
   list: FamilyList;
   entries: ListEntry[];
   onBack: () => void;
   backLabel?: string;
+  /** A suitcase list's color, and the colors to choose from (suitcase lists only). */
+  color?: string;
+  colors?: readonly { name: string; value: string }[];
 }) {
   const { familyId } = useFamily();
   const [text, setText] = useState('');
   const [target, setTarget] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [coloring, setColoring] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string; category: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const cats = list.categories ?? [];
@@ -665,7 +671,7 @@ export function ListDetail({
         </button>
       </div>
 
-      <div className="list-hero">
+      <div className={color ? 'list-hero tinted' : 'list-hero'} style={color ? ({ '--list-color': color } as CSSProperties) : undefined}>
         <IconButton value={list.emoji} open={picking} setOpen={setPicking} onPick={(v) => updateList(familyId, list.id, { emoji: v })} />
         <div className="list-hero-main">
           {renaming !== null ? (
@@ -696,7 +702,7 @@ export function ListDetail({
           title={list.title}
           items={[
             { label: 'שינוי שם', icon: <Pencil size={20} />, onClick: () => setRenaming(list.title) },
-            { label: 'החלפת הסמל', icon: <Shapes size={20} />, onClick: () => setPicking(true) },
+            colors ? { label: 'צבע המזוודה', icon: <Palette size={20} />, onClick: () => setColoring(true) } : { label: 'החלפת הסמל', icon: <Shapes size={20} />, onClick: () => setPicking(true) },
             { label: 'קטגוריה חדשה', icon: <ListPlus size={20} />, onClick: newCategory },
             { label: 'ניקוי סימונים', icon: <RotateCcw size={20} />, disabled: done.length === 0, onClick: () => confirm('לנקות את כל הסימונים ולהתחיל מחדש?') && resetList(familyId, entries) },
             {
@@ -714,6 +720,32 @@ export function ListDetail({
           ]}
         />
       </div>
+
+      {coloring && colors && (
+        <div className="sheet-backdrop" onClick={() => setColoring(false)}>
+        <div className="sheet" role="dialog" aria-label="צבע המזוודה" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-head">
+            <h2>צבע המזוודה</h2>
+            <button className="icon-button" aria-label="סגירה" onClick={() => setColoring(false)}>✕</button>
+          </div>
+          <div className="color-pick">
+            {colors.map((c) => (
+              <button
+                key={c.value}
+                aria-label={c.name}
+                aria-pressed={color === c.value}
+                className={color === c.value ? 'on' : ''}
+                style={{ background: c.value }}
+                onClick={() => {
+                  updateList(familyId, list.id, { color: c.value });
+                  setColoring(false);
+                }}
+              />
+            ))}
+          </div>
+        </div>
+        </div>
+      )}
 
       {entries.length > 0 && (
         <div className="list-tools">
