@@ -1,1 +1,21 @@
-{ "projects": { "default": "family-app-7ceae" } }
+{
+  "projects": {
+    "default": "family-app-7ceae"
+  },
+  "targets": {
+    "family-app-7ceae": {
+      "storage": {
+        "files": [
+          "family-app-7ceae.firebasestorage.app"
+        ]
+      }
+    },
+    "demo-family": {
+      "storage": {
+        "files": [
+          "demo-family.appspot.com"
+        ]
+      }
+    }
+  }
+}
