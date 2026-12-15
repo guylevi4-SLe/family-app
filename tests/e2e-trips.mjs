@@ -187,7 +187,7 @@ async function main() {
       if (title === 'כרטיס עלייה') await shot(dad, 'doc-add');
       await sheet.getByRole('button', { name: 'העלאה' }).click();
       await sheet.waitFor({ state: 'detached', timeout: 20000 });
-      await dad.page.locator('.trip-cat .trip-doc', { hasText: title }).waitFor();
+      await dad.page.locator(group ? '.cat-tile' : '.trip-cat .trip-doc', { hasText: group || title }).waitFor();
       if (title === 'תקציב') await shot(dad, 'trip-category');
       await backToTrip(dad);
     };
@@ -197,8 +197,9 @@ async function main() {
     await dad.page.locator('.cat-tile', { hasText: 'טיסות' }).locator('.cat-count', { hasText: '1' }).waitFor();
     await shot(dad, 'trip-grid');
     await openCat(dad, 'טיסות');
+    await shot(dad, 'flights-groups');
+    await openGroup(dad, 'טיסות להודו וחזרה');
     await dad.page.locator('.trip-doc img.doc-thumb').waitFor({ timeout: 15000 });
-    await dad.page.getByRole('list', { name: 'טיסות להודו וחזרה' }).locator('.trip-doc', { hasText: 'כרטיס עלייה' }).waitFor();
     ok('both documents are in their categories (with a count on the tile), the PDF with its quick-look page');
     await dad.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).click();
     const link = dad.page.getByRole('link', { name: 'פתיחת הקובץ המקורי' });
@@ -213,14 +214,17 @@ async function main() {
     await docSheet.getByLabel('קבוצה (לא חובה)').fill('טיסות פנים');
     await docSheet.getByRole('button', { name: 'שמירה' }).click();
     await docSheet.getByLabel('סגירה').click();
-    await dad.page.getByRole('list', { name: 'טיסות פנים' }).locator('.trip-doc', { hasText: 'כרטיס עלייה' }).waitFor();
+    await dad.page.locator('.trip-back').click();
+    await openGroup(dad, 'טיסות פנים');
+    await dad.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).waitFor();
+    await shot(dad, 'group-page');
+    // Adding from inside a group puts the new document in it; the groups in use are offered as buttons.
     await dad.page.getByRole('button', { name: '+ הוספת מסמך' }).click();
     const again = dad.page.getByRole('dialog', { name: 'מסמך חדש' });
-    await again.getByRole('group', { name: 'קבוצות קיימות' }).getByRole('button', { name: 'טיסות פנים' }).click();
     assert.equal(await again.getByLabel('קבוצה (לא חובה)').inputValue(), 'טיסות פנים');
+    await again.getByRole('group', { name: 'קבוצות קיימות' }).getByRole('button', { name: 'טיסות פנים', pressed: true }).waitFor();
     await shot(dad, 'doc-add-group');
     await again.getByRole('button', { name: 'ביטול' }).click();
-    await shot(dad, 'flights-groups');
     await backToTrip(dad);
     ok('the original file opens from its link; the quick look shows the page');
 
@@ -267,6 +271,7 @@ async function main() {
     await tile(kid).click();
     await kid.page.locator('.trip-row', { hasText: 'יוון' }).click();
     await openCat(kid, 'טיסות');
+    await openGroup(kid, 'טיסות פנים');
     await kid.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).click();
     await kid.page.locator('.doc-page img').waitFor({ timeout: 15000 });
     await shot(kid, 'offline-doc');
@@ -345,9 +350,17 @@ async function openCat(who, name) {
   await who.page.locator('.cat-head', { hasText: name }).waitFor();
 }
 
+async function openGroup(who, name) {
+  await who.page.locator('.cat-tile', { hasText: name }).click();
+  await who.page.locator('.cat-head', { hasText: name }).waitFor();
+}
+
 async function backToTrip(who) {
-  await who.page.locator('.trip-back').click();
-  await who.page.locator('.cat-grid').waitFor();
+  for (let i = 0; i < 3 && !(await who.page.locator('.trip-card').isVisible()); i++) {
+    await who.page.locator('.trip-back').click();
+    await who.page.waitForTimeout(150);
+  }
+  await who.page.locator('.trip-card').waitFor();
 }
 
 main().catch((e) => {
