@@ -271,6 +271,13 @@ async function main() {
     await dad.page.getByRole('button', { name: 'מחיקה', exact: true }).click();
     await dad.page.locator('.entry', { hasText: 'בגד ים' }).waitFor({ state: 'detached' });
     await shot(dad, 'pack-list');
+    // The last section is not hidden under the add row at the bottom.
+    await dad.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await dad.page.waitForTimeout(300);
+    const last = await dad.page.locator('.entry', { hasText: 'פלסטרים' }).boundingBox();
+    const bar = await dad.page.locator('.list-add').boundingBox();
+    assert.ok(last && bar && last.y + last.height <= bar.y + 1, `the last line shows above the add row (${last?.y}+${last?.height} vs ${bar?.y})`);
+    await shot(dad, 'pack-list-bottom');
     await dad.page.getByRole('button', { name: '→ במזוודה' }).click();
     await newPack('המזוודה של רומי');
     await dad.page.getByRole('button', { name: '→ במזוודה' }).click();

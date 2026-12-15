@@ -813,13 +813,13 @@ body.kb-open .chat-compose { bottom: var(--kb); }
 .list-sum { margin: 0; font-size: 0.92rem; }
 .lists-page .add-box { position: static; padding: 0; background: none; }
 .lists-page .add-box input { flex: 1; min-height: 52px; font-size: 1.05rem; }
-.lists-page .add-box.bottom-add { position: fixed; padding: 8px 16px 10px; background: var(--bg); flex-wrap: wrap; align-items: center; row-gap: 4px; }
-.lists-page .add-box.bottom-add input { min-height: 48px; min-width: 0; }
-.lists-page .add-box.bottom-add .add-button { min-height: 48px; min-width: 48px; }
+.lists-page .add-box.bottom-add, .trips-page .add-box.bottom-add { position: fixed; padding: 8px 16px 10px; background: var(--bg); flex-wrap: wrap; align-items: center; row-gap: 4px; }
+.lists-page .add-box.bottom-add input, .trips-page .add-box.bottom-add input { flex: 1; min-height: 48px; min-width: 0; }
+.lists-page .add-box.bottom-add .add-button, .trips-page .add-box.bottom-add .add-button { min-height: 48px; min-width: 48px; }
 .list-add .list-target { flex-basis: 100%; margin: 0; font-size: 0.9rem; }
 .list-add .list-target select { min-height: 32px; }
-.lists-page:has(.list-add) { padding-bottom: calc(var(--nav-h) + 92px); }
-.lists-page:has(.list-add .list-target) { padding-bottom: calc(var(--nav-h) + 130px); }
+.lists-page:has(.list-add), .trips-page:has(.list-add) { padding-bottom: calc(var(--nav-h) + 92px); }
+.lists-page:has(.list-add .list-target), .trips-page:has(.list-add .list-target) { padding-bottom: calc(var(--nav-h) + 130px); }
 .list-tools { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 6px; }
 .list-tools button { min-height: 42px; }
 .list-tools .whatsapp { flex-basis: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
@@ -1386,3 +1386,4 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .color-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .color-pick button { min-height: 48px; border-radius: 14px; border: 3px solid transparent; }
 .color-pick button.on { border-color: var(--text); box-shadow: 0 0 0 2px #fff inset; }
+.cat-svg { color: var(--accent); }

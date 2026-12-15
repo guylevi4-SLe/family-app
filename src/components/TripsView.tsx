@@ -230,7 +230,7 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
             <li>
               <button className="cat-tile" onClick={() => setPack('menu')}>
                 <span className="cat-icon" aria-hidden="true">
-                  🧳
+                  <Luggage className="cat-svg" size={40} strokeWidth={1.8} />
                   {packLists.length > 0 && <span className="cat-count">{packLists.length}</span>}
                 </span>
                 <span className="cat-label">במזוודה</span>
@@ -751,7 +751,7 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
         → {showAll ? 'במזוודה' : trip.title}
       </button>
       <h2 className="cat-head">
-        <span className="cat-icon small" aria-hidden="true">🧳</span>
+        <span className="cat-icon small" aria-hidden="true"><Luggage className="cat-svg" size={22} strokeWidth={2} /></span>
         {showAll ? 'כל המזוודות' : 'במזוודה'}
       </h2>
       {showAll ? (
