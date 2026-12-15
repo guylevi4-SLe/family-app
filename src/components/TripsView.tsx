@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CloudOff, FileText, Plane } from 'lucide-react';
+import { CloudOff, FileText, Link2, Pencil, Plane } from 'lucide-react';
 import { addTrip, deleteTrip, splitTrips, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
 import {
   ACCEPT,
@@ -22,13 +22,14 @@ import {
   type TripPage as QuickPage,
 } from '../data/tripDocs';
 import { useOnline, useTripPages } from '../data/hooks';
+import { addTripLink, cleanUrl, deleteTripLink, deleteTripLinks, linkKind, titleFromUrl, updateTripLink, type TripLink } from '../data/tripLinks';
 import { useFamily } from './FamilyContext';
 import { InlineIcon } from './ChatIcons';
 import { confirmDelete } from './ConfirmSheet';
 import { ZoomViewer } from './ZoomViewer';
 
 /** The family's trips abroad: those ahead first, a trip opens on its own page. */
-export function TripsView({ trips, docs, openId, setOpenId }: { trips: Trip[] | undefined; docs: TripDoc[] | undefined; openId: string | null; setOpenId: (id: string | null) => void }) {
+export function TripsView({ trips, docs, links, openId, setOpenId }: { trips: Trip[] | undefined; docs: TripDoc[] | undefined; links: TripLink[] | undefined; openId: string | null; setOpenId: (id: string | null) => void }) {
   const [editing, setEditing] = useState<Trip | 'new' | null>(null);
   const [showPast, setShowPast] = useState(false);
   const open = openId ? trips?.find((t) => t.id === openId) : undefined;
@@ -37,7 +38,7 @@ export function TripsView({ trips, docs, openId, setOpenId }: { trips: Trip[] | 
   return (
     <main className="list-page trips-page">
       {open ? (
-        <TripPage trip={open} docs={(docs ?? []).filter((d) => d.tripId === open.id)} onBack={() => setOpenId(null)} onEdit={() => setEditing(open)} />
+        <TripPage trip={open} docs={(docs ?? []).filter((d) => d.tripId === open.id)} links={(links ?? []).filter((l) => l.tripId === open.id)} onBack={() => setOpenId(null)} onEdit={() => setEditing(open)} />
       ) : (
         <>
           <button className="primary" onClick={() => setEditing('new')}>
@@ -102,13 +103,15 @@ function TripRow({ trip, onOpen }: { trip: Trip; onOpen: () => void }) {
   );
 }
 
-function TripPage({ trip, docs, onBack, onEdit }: { trip: Trip; docs: TripDoc[]; onBack: () => void; onEdit: () => void }) {
+function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: TripDoc[]; links: TripLink[]; onBack: () => void; onEdit: () => void }) {
   const { familyId } = useFamily();
   const online = useOnline();
   const pages = useTripPages(familyId, trip.id);
   const { have, total } = useKeepOnDevice(trip.id, docs);
   const [adding, setAdding] = useState(false);
   const [openDoc, setOpenDoc] = useState<string | null>(null);
+  const [editLink, setEditLink] = useState<string | null>(null);
+  const linkShown = links.find((l) => l.id === editLink);
   const shown = docs.find((d) => d.id === openDoc);
   // Links to the originals, fetched while online so a tap opens them at once (also in a new tab on a computer).
   const urls = useOriginalUrls(docs, online);
@@ -137,11 +140,35 @@ function TripPage({ trip, docs, onBack, onEdit }: { trip: Trip; docs: TripDoc[];
           {have === total ? '✓ כל המסמכים שמורים בטלפון הזה, וזמינים גם בלי קליטה' : online ? `שומר את המסמכים בטלפון לשימוש בלי קליטה… (${have}/${total})` : `${have} מתוך ${total} המסמכים שמורים בטלפון הזה`}
         </p>
       )}
-      {docs.length === 0 && <p className="empty">עוד אין מסמכים. מצרפים כרטיסי טיסה, הזמנות, מסלול או כל קובץ אחר: PDF, אקסל, וורד או צילום.</p>}
-      {TRIP_CATEGORIES.filter((c) => docs.some((d) => d.category === c.id)).map((c) => (
+      {docs.length === 0 && links.length === 0 && (
+        <p className="empty">עוד אין מסמכים. מצרפים כרטיסי טיסה, הזמנות או כל קובץ אחר (PDF, אקסל, וורד או צילום), או קישור, למשל למסלול בגוגל שיטס.</p>
+      )}
+      {TRIP_CATEGORIES.filter((c) => docs.some((d) => d.category === c.id) || links.some((l) => l.category === c.id)).map((c) => (
         <div key={c.id} className="trip-cat">
           <h3>{c.label}</h3>
           <ul className="trip-docs">
+            {links
+              .filter((l) => l.category === c.id)
+              .sort((x, y) => x.title.localeCompare(y.title, 'he'))
+              .map((l) => (
+                <li key={l.id} className="trip-link-item">
+                  {/* Opens the live file or site itself (in Google Sheets, on a phone that has it). */}
+                  <a className="trip-doc trip-link" href={l.url} target="_blank" rel="noopener noreferrer">
+                    <span className="doc-thumb doc-kind" aria-hidden="true">
+                      <Link2 size={22} />
+                      <span>קישור</span>
+                    </span>
+                    <span className="bday-main">
+                      <strong>{l.title}</strong>
+                      <span className="muted">{linkKind(l.url)}{online ? '' : ' · צריך קליטה'}</span>
+                    </span>
+                    {l.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
+                  </a>
+                  <button className="icon-button link-edit" aria-label={`עריכת הקישור ${l.title}`} onClick={() => setEditLink(l.id)}>
+                    <Pencil size={18} />
+                  </button>
+                </li>
+              ))}
             {docs
               .filter((d) => d.category === c.id)
               .sort((x, y) => x.title.localeCompare(y.title, 'he'))
@@ -168,9 +195,11 @@ function TripPage({ trip, docs, onBack, onEdit }: { trip: Trip; docs: TripDoc[];
         <button
           className="danger"
           onClick={async () => {
-            const more = docs.length ? ` יחד עם ${docs.length === 1 ? 'המסמך שלו' : `${docs.length} המסמכים שלו`}` : '';
+            const n = docs.length + links.length;
+            const more = n ? ` יחד עם ${n === 1 ? 'המסמך שלו' : `${n} המסמכים והקישורים שלו`}` : '';
             if (await confirmDelete(`למחוק את הטיול "${trip.title}"${more}?`)) {
               deleteTripDocs(familyId, trip.id).catch(() => {});
+              deleteTripLinks(familyId, trip.id).catch(() => {});
               deleteTrip(familyId, trip.id);
               onBack();
             }
@@ -181,6 +210,7 @@ function TripPage({ trip, docs, onBack, onEdit }: { trip: Trip; docs: TripDoc[];
       </div>
 
       {adding && <AddDocSheet tripId={trip.id} online={online} onClose={() => setAdding(false)} />}
+      {linkShown && <LinkSheet link={linkShown} onClose={() => setEditLink(null)} />}
       {shown && <DocSheet doc={shown} pages={(pages ?? []).filter((p) => p.docId === shown.id).sort((a, b) => a.n - b.n)} url={urls.get(shown.id)} online={online} onClose={() => setOpenDoc(null)} />}
     </section>
   );
@@ -246,6 +276,16 @@ function AddDocSheet({ tripId, online, onClose }: { tripId: string; online: bool
   const [category, setCategory] = useState<TripCategory>('flights');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A file to upload, or a link (e.g. the live Google Sheets itinerary) to keep.
+  const [mode, setMode] = useState<'file' | 'link'>('file');
+  const [url, setUrl] = useState('');
+  const goodUrl = cleanUrl(url);
+
+  const saveLink = () => {
+    if (!goodUrl) return setError('צריך כתובת מלאה שמתחילה ב־https://');
+    addTripLink(familyId, tripId, { url: goodUrl, title: title || titleFromUrl(goodUrl), category });
+    onClose();
+  };
 
   const pick = (f: File | undefined) => {
     if (!f) return;
@@ -271,13 +311,51 @@ function AddDocSheet({ tripId, online, onClose }: { tripId: string; online: bool
 
   return (
     <div className="sheet-backdrop" onClick={busy ? undefined : onClose}>
-      <form className="sheet trip-form" role="dialog" aria-label="מסמך חדש" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); upload(); }}>
+      <form className="sheet trip-form" role="dialog" aria-label="מסמך חדש" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (mode === 'link') saveLink(); else upload(); }}>
         <div className="sheet-head">
           <h2>מסמך חדש</h2>
           <button type="button" className="icon-button" aria-label="סגירה" onClick={onClose} disabled={busy}>
             ✕
           </button>
         </div>
+        <div className="chips" role="radiogroup" aria-label="מה מוסיפים">
+          {(['file', 'link'] as const).map((m) => (
+            <button
+              type="button"
+              key={m}
+              role="radio"
+              aria-checked={mode === m}
+              className={mode === m ? 'chip on' : 'chip'}
+              onClick={() => {
+                setMode(m);
+                setError('');
+                if (m === 'link' && category === 'flights') setCategory('itinerary');
+              }}
+            >
+              {m === 'file' ? 'קובץ' : 'קישור (למשל גוגל שיטס)'}
+            </button>
+          ))}
+        </div>
+        {mode === 'link' ? (
+          <label>
+            <span className="field-label">כתובת הקישור</span>
+            <input
+              dir="ltr"
+              type="text"
+              inputMode="url"
+              value={url}
+              placeholder="https://docs.google.com/spreadsheets/…"
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setError('');
+                const u = cleanUrl(e.target.value);
+                if (u && !title) setTitle(titleFromUrl(u));
+              }}
+            />
+            <span className="muted link-hint">הקישור פותח את הקובץ החי, כך שכולם רואים ומעדכנים את אותו קובץ. ההרשאות נשארות של גוגל.</span>
+          </label>
+        ) : (
+          <>
         {!online && (
           <p className="error">
             <InlineIcon icon={CloudOff} size={16} />
@@ -288,9 +366,11 @@ function AddDocSheet({ tripId, online, onClose }: { tripId: string; online: bool
         <button type="button" className="pick-file" onClick={() => fileRef.current?.click()} disabled={busy}>
           {file ? `${file.name} · ${sizeLabel(file.size)}` : 'בחירת קובץ: PDF, אקסל, וורד או צילום'}
         </button>
+          </>
+        )}
         <label>
-          <span className="field-label">שם המסמך</span>
-          <input value={title} maxLength={60} placeholder="למשל: כרטיסי טיסה הלוך" onChange={(e) => setTitle(e.target.value)} />
+          <span className="field-label">{mode === 'link' ? 'שם הקישור' : 'שם המסמך'}</span>
+          <input value={title} maxLength={60} placeholder={mode === 'link' ? 'למשל: מסלול הטיול' : 'למשל: כרטיסי טיסה הלוך'} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <div>
           <span className="field-label">קטגוריה</span>
@@ -304,9 +384,15 @@ function AddDocSheet({ tripId, online, onClose }: { tripId: string; online: bool
         </div>
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
-          <button className="primary" disabled={!file || !online || busy}>
-            {busy ? 'מעלה…' : 'העלאה'}
-          </button>
+          {mode === 'link' ? (
+            <button className="primary" disabled={!url.trim()}>
+              שמירת הקישור
+            </button>
+          ) : (
+            <button className="primary" disabled={!file || !online || busy}>
+              {busy ? 'מעלה…' : 'העלאה'}
+            </button>
+          )}
           <button type="button" onClick={onClose} disabled={busy}>
             ביטול
           </button>
@@ -406,6 +492,68 @@ function DocSheet({ doc, pages, url, online, onClose }: { doc: TripDoc; pages: Q
         )}
       </div>
       {zoom && <ZoomViewer src={zoom} alt={doc.title} onClose={() => setZoom(null)} />}
+    </div>
+  );
+}
+
+function LinkSheet({ link, onClose }: { link: TripLink; onClose: () => void }) {
+  const { familyId } = useFamily();
+  const [title, setTitle] = useState(link.title);
+  const [url, setUrl] = useState(link.url);
+  const [category, setCategory] = useState<TripCategory>(link.category);
+  const good = cleanUrl(url);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <form
+        className="sheet trip-form"
+        role="dialog"
+        aria-label="עריכת קישור"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!good || !title.trim()) return;
+          updateTripLink(familyId, link.id, { title, url: good, category });
+          onClose();
+        }}
+      >
+        <div className="sheet-head">
+          <h2>עריכת קישור</h2>
+          <button type="button" className="icon-button" aria-label="סגירה" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <label>
+          <span className="field-label">שם הקישור</span>
+          <input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label>
+          <span className="field-label">כתובת הקישור</span>
+          <input dir="ltr" type="text" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} />
+        </label>
+        {!good && url.trim() !== '' && <p className="error">צריך כתובת מלאה שמתחילה ב־https://</p>}
+        <div className="chips" role="group" aria-label="קטגוריה">
+          {TRIP_CATEGORIES.map((c) => (
+            <button type="button" key={c.id} className={category === c.id ? 'chip on' : 'chip'} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <div className="sheet-actions">
+          <button className="primary" disabled={!good || !title.trim()}>שמירה</button>
+          <button
+            type="button"
+            className="danger"
+            onClick={async () => {
+              if (await confirmDelete(`למחוק את הקישור "${link.title}"?`, 'הקובץ עצמו בגוגל לא נמחק, רק הקישור אליו מהטיול.')) {
+                deleteTripLink(familyId, link.id);
+                onClose();
+              }
+            }}
+          >
+            מחיקת הקישור
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

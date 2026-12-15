@@ -202,12 +202,36 @@ async function main() {
     await dad.page.getByRole('dialog', { name: 'כרטיס עלייה' }).getByLabel('סגירה').click();
     ok('the original file opens from its link; the quick look shows the page');
 
+    step('Dad keeps a link to the live Google Sheets itinerary');
+    const SHEET = 'https://docs.google.com/spreadsheets/d/abc123/edit';
+    await dad.page.getByRole('button', { name: '+ הוספת מסמך' }).click();
+    const add = dad.page.getByRole('dialog', { name: 'מסמך חדש' });
+    await add.getByRole('radio', { name: /קישור/ }).click();
+    await add.getByLabel('כתובת הקישור').fill('docs.google.com/spreadsheets/d/abc123/edit');
+    assert.equal(await add.getByLabel('שם הקישור').inputValue(), 'מסלול הטיול', 'a Sheets link gets a ready title');
+    await shot(dad, 'link-add');
+    await add.getByRole('button', { name: 'שמירת הקישור' }).click();
+    const linkRow = (p) => p.page.locator('.trip-cat', { hasText: 'מסלול' }).getByRole('link', { name: /מסלול הטיול/ });
+    await linkRow(dad).waitFor();
+    assert.equal(await linkRow(dad).getAttribute('href'), SHEET);
+    assert.equal(await linkRow(dad).getAttribute('target'), '_blank');
+    assert.match(await linkRow(dad).textContent(), /גוגל שיטס/);
+    await shot(dad, 'trip-with-link');
+    ok('the link sits under "מסלול" and opens the live sheet');
+    await dad.page.getByRole('button', { name: 'עריכת הקישור מסלול הטיול' }).click();
+    const editLink = dad.page.getByRole('dialog', { name: 'עריכת קישור' });
+    await editLink.getByLabel('שם הקישור').fill('מסלול יומי');
+    await editLink.getByRole('button', { name: 'שמירה' }).click();
+    await dad.page.getByRole('link', { name: /מסלול יומי/ }).waitFor();
+    ok('renamed');
+
     step('The daughter gets the documents, then opens them with no connection');
     await tile(kid).click();
     await kid.page.locator('.trip-row', { hasText: 'יוון' }).click();
     await kid.page.locator('.trip-offline.ready').waitFor({ timeout: 30000 });
     await kid.page.locator('.trip-doc img.doc-thumb').waitFor({ timeout: 15000 });
-    ok('saved on her phone too');
+    await kid.page.getByRole('link', { name: /מסלול יומי/ }).waitFor({ timeout: 15000 });
+    ok('saved on her phone too, and she has the itinerary link');
     await kid.page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15000 }).catch(async () => {
       await kid.page.reload();
       await kid.page.waitForFunction(() => navigator.serviceWorker?.controller != null);
