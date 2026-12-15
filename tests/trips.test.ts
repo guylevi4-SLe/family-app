@@ -114,3 +114,21 @@ describe('suitcase colors', () => {
     expect(decodeURIComponent(luggageIn('#333333').split(',')[1])).toContain('#333333');
   });
 });
+
+import { tripOnDay, upcomingTrips } from '../src/data/trips';
+
+describe('trips in the calendar', () => {
+  const t = { startDate: '2027-01-10', endDate: '2027-01-14' };
+  it('covers every day from leaving to coming back', () => {
+    expect(tripOnDay(t, '2027-01-09')).toBe(false);
+    expect(tripOnDay(t, '2027-01-10')).toBe(true);
+    expect(tripOnDay(t, '2027-01-14')).toBe(true);
+    expect(tripOnDay(t, '2027-01-15')).toBe(false);
+  });
+  it('lists a trip under its first day, or today once it started, and drops past ones', () => {
+    expect(upcomingTrips([t], '2027-01-01', '2027-04-01')[0].day).toBe('2027-01-10');
+    expect(upcomingTrips([t], '2027-01-12', '2027-04-01')[0].day).toBe('2027-01-12');
+    expect(upcomingTrips([t], '2027-01-15', '2027-04-01')).toEqual([]);
+    expect(upcomingTrips([t], '2026-06-01', '2026-09-01')).toEqual([]);
+  });
+});
