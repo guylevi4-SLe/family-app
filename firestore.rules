@@ -27,6 +27,8 @@ service cloud.firestore {
     function changedKeys() { return data().diff(resource.data).affectedKeys(); }
     function validRole(r) { return r in ['admin', 'member', 'child']; }
     function shortString(v, max) { return v is string && v.size() <= max; }
+    // A trip document's or link's optional group inside its category ("טיסות פנים").
+    function validGroup() { return !('group' in data()) || shortString(data().group, 40); }
 
     // Password-locked notes: a flag and the password's salt; only the note's
     // creator may lock, unlock or change the password.
@@ -384,7 +386,8 @@ service cloud.firestore {
       match /tripDocs/{docId} {
         allow read: if isMember(fid);
         allow create: if isMember(fid)
-          && onlyKeys(['tripId', 'category', 'title', 'fileName', 'path', 'contentType', 'size', 'pages', 'createdBy', 'createdAt'])
+          && onlyKeys(['tripId', 'category', 'group', 'title', 'fileName', 'path', 'contentType', 'size', 'pages', 'createdBy', 'createdAt'])
+          && validGroup()
           && shortString(data().tripId, 64)
           && exists(/databases/$(database)/documents/families/$(fid)/trips/$(data().tripId))
           && data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'other']
@@ -398,7 +401,8 @@ service cloud.firestore {
           && data().createdBy == me()
           && data().createdAt == request.time;
         allow update: if isMember(fid)
-          && changedKeys().hasOnly(['title', 'category'])
+          && changedKeys().hasOnly(['title', 'category', 'group'])
+          && validGroup()
           && shortString(data().title, 60) && data().title.size() > 0
           && data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'other'];
         allow delete: if isMember(fid);
@@ -408,18 +412,19 @@ service cloud.firestore {
         function validLink() {
           return data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'other']
             && shortString(data().title, 60) && data().title.size() > 0
-            && shortString(data().url, 1000) && data().url.matches('^https://[^ ]+$');
+            && shortString(data().url, 1000) && data().url.matches('^https://[^ ]+$')
+            && validGroup();
         }
         allow read: if isMember(fid);
         allow create: if isMember(fid)
-          && onlyKeys(['tripId', 'category', 'title', 'url', 'createdBy', 'createdAt'])
+          && onlyKeys(['tripId', 'category', 'group', 'title', 'url', 'createdBy', 'createdAt'])
           && shortString(data().tripId, 64)
           && exists(/databases/$(database)/documents/families/$(fid)/trips/$(data().tripId))
           && validLink()
           && data().createdBy == me()
           && data().createdAt == request.time;
         allow update: if isMember(fid)
-          && changedKeys().hasOnly(['category', 'title', 'url'])
+          && changedKeys().hasOnly(['category', 'group', 'title', 'url'])
           && validLink();
         allow delete: if isMember(fid);
       }

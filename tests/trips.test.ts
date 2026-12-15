@@ -45,3 +45,33 @@ describe('trip links', () => {
     expect(titleFromUrl('https://docs.google.com/spreadsheets/d/abc')).toBe('מסלול הטיול');
   });
 });
+
+import { byGroup, cleanGroup, groupsIn } from '../src/data/tripDocs';
+
+describe('groups inside a category', () => {
+  it('tidies a typed group name', () => {
+    expect(cleanGroup('  טיסות   פנים ')).toBe('טיסות פנים');
+    expect(cleanGroup(undefined)).toBe('');
+    expect(cleanGroup('x'.repeat(50))).toHaveLength(40);
+  });
+  it('lists items without a group first, then each group by name', () => {
+    const g = byGroup([
+      { title: 'ב', group: 'טיסות פנים' },
+      { title: 'כרטיס', group: '' },
+      { title: 'א', group: 'טיסות להודו וחזרה' },
+      { title: 'ג', group: 'טיסות פנים ' },
+    ]);
+    expect(g.map((x) => x.group)).toEqual(['', 'טיסות להודו וחזרה', 'טיסות פנים']);
+    expect(g[2].items.map((x) => x.title)).toEqual(['ב', 'ג']);
+  });
+  it('offers the groups already used in the same category', () => {
+    const items = [
+      { category: 'flights', group: 'טיסות פנים' },
+      { category: 'flights', group: 'טיסות פנים' },
+      { category: 'flights' },
+      { category: 'stay', group: 'דלהי' },
+    ];
+    expect(groupsIn(items, 'flights')).toEqual(['טיסות פנים']);
+    expect(groupsIn(items, 'stay')).toEqual(['דלהי']);
+  });
+});

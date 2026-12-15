@@ -5,7 +5,9 @@ import {
   ACCEPT,
   MAX_FILE_MB,
   TRIP_CATEGORIES,
+  byGroup,
   categoryLabel,
+  groupsIn,
   deleteTripDoc,
   deleteTripDocs,
   fileFromDevice,
@@ -114,6 +116,7 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
   // The trip opens on a grid of categories; a tap opens that category with its documents.
   const [cat, setCat] = useState<TripCategory | null>(null);
   const catInfo = TRIP_CATEGORIES.find((c) => c.id === cat);
+  const groupsFor = (c: TripCategory) => groupsIn([...docs, ...links], c);
   const count = (id: string) => docs.filter((d) => d.category === id).length + links.filter((l) => l.category === id).length;
   const linkShown = links.find((l) => l.id === editLink);
   const shown = docs.find((d) => d.id === openDoc);
@@ -188,53 +191,56 @@ function TripPage({ trip, docs, links, onBack, onEdit }: { trip: Trip; docs: Tri
             + הוספת מסמך
           </button>
           {count(cat) === 0 && <p className="empty">{cat === 'itinerary' ? 'עוד אין כאן כלום. אפשר לצרף קובץ, או קישור למסלול החי בגוגל שיטס.' : 'עוד אין כאן מסמכים. מצרפים קובץ (PDF, אקסל, וורד או צילום) או קישור.'}</p>}
-          <ul className="trip-docs">
-            {links
-              .filter((l) => l.category === cat)
-              .sort((x, y) => x.title.localeCompare(y.title, 'he'))
-              .map((l) => (
-                <li key={l.id} className="trip-link-item">
-                  {/* Opens the live file or site itself (in Google Sheets, on a phone that has it). */}
-                  <a className="trip-doc trip-link" href={l.url} target="_blank" rel="noopener noreferrer">
-                    <span className="doc-thumb doc-kind" aria-hidden="true">
-                      <Link2 size={22} />
-                      <span>קישור</span>
-                    </span>
-                    <span className="bday-main">
-                      <strong>{l.title}</strong>
-                      <span className="muted">{linkKind(l.url)}{online ? '' : ' · צריך קליטה'}</span>
-                    </span>
-                    {l.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
-                  </a>
-                  <button className="icon-button link-edit" aria-label={`עריכת הקישור ${l.title}`} onClick={() => setEditLink(l.id)}>
-                    <Pencil size={18} />
-                  </button>
-                </li>
-              ))}
-            {docs
-              .filter((d) => d.category === cat)
-              .sort((x, y) => x.title.localeCompare(y.title, 'he'))
-              .map((d) => (
-                <li key={d.id}>
-                  <button className="trip-doc" onClick={() => setOpenDoc(d.id)}>
-                    <DocThumb doc={d} page={pages?.find((p) => p.docId === d.id && p.n === 0)} />
-                    <span className="bday-main">
-                      <strong>{d.title}</strong>
-                      <span className="muted">
-                        {kindLabel(d.contentType)} · {sizeLabel(d.size)}
-                      </span>
-                    </span>
-                    {d.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
-                  </button>
-                </li>
-              ))}
-          </ul>
+          {byGroup([
+            ...links.filter((l) => l.category === cat).map((l) => ({ title: l.title, group: l.group, l, d: undefined })),
+            ...docs.filter((d) => d.category === cat).map((d) => ({ title: d.title, group: d.group, d, l: undefined })),
+          ]).map(({ group, items }) => (
+            <div key={group || '-'} className="trip-group">
+              {group && <h3>{group}</h3>}
+              <ul className="trip-docs" aria-label={group || catInfo?.label}>
+                {items.map(({ l, d }) =>
+                  l ? (
+                    <li key={l.id} className="trip-link-item">
+                      {/* Opens the live file or site itself (in Google Sheets, on a phone that has it). */}
+                      <a className="trip-doc trip-link" href={l.url} target="_blank" rel="noopener noreferrer">
+                        <span className="doc-thumb doc-kind" aria-hidden="true">
+                          <Link2 size={22} />
+                          <span>קישור</span>
+                        </span>
+                        <span className="bday-main">
+                          <strong>{l.title}</strong>
+                          <span className="muted">{linkKind(l.url)}{online ? '' : ' · צריך קליטה'}</span>
+                        </span>
+                        {l.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
+                      </a>
+                      <button className="icon-button link-edit" aria-label={`עריכת הקישור ${l.title}`} onClick={() => setEditLink(l.id)}>
+                        <Pencil size={18} />
+                      </button>
+                    </li>
+                  ) : d ? (
+                    <li key={d.id}>
+                      <button className="trip-doc" onClick={() => setOpenDoc(d.id)}>
+                        <DocThumb doc={d} page={pages?.find((p) => p.docId === d.id && p.n === 0)} />
+                        <span className="bday-main">
+                          <strong>{d.title}</strong>
+                          <span className="muted">
+                            {kindLabel(d.contentType)} · {sizeLabel(d.size)}
+                          </span>
+                        </span>
+                        {d.pending && <span className="pending-dot" aria-label="ממתין לסנכרון" />}
+                      </button>
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
 
-      {adding && cat && <AddDocSheet tripId={trip.id} category={cat} online={online} onClose={() => setAdding(false)} />}
-      {linkShown && <LinkSheet link={linkShown} onClose={() => setEditLink(null)} />}
-      {shown && <DocSheet doc={shown} pages={(pages ?? []).filter((p) => p.docId === shown.id).sort((a, b) => a.n - b.n)} url={urls.get(shown.id)} online={online} onClose={() => setOpenDoc(null)} />}
+      {adding && cat && <AddDocSheet tripId={trip.id} category={cat} groupsFor={groupsFor} online={online} onClose={() => setAdding(false)} />}
+      {linkShown && <LinkSheet link={linkShown} groupsFor={groupsFor} onClose={() => setEditLink(null)} />}
+      {shown && <DocSheet doc={shown} groupsFor={groupsFor} pages={(pages ?? []).filter((p) => p.docId === shown.id).sort((a, b) => a.n - b.n)} url={urls.get(shown.id)} online={online} onClose={() => setOpenDoc(null)} />}
     </section>
   );
 }
@@ -291,12 +297,13 @@ function useOriginalUrls(docs: TripDoc[], online: boolean) {
   return urls;
 }
 
-function AddDocSheet({ tripId, category: start, online, onClose }: { tripId: string; category: TripCategory; online: boolean; onClose: () => void }) {
+function AddDocSheet({ tripId, category: start, groupsFor, online, onClose }: { tripId: string; category: TripCategory; groupsFor: (c: TripCategory) => string[]; online: boolean; onClose: () => void }) {
   const { familyId } = useFamily();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<TripCategory>(start);
+  const [group, setGroup] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // A file to upload, or a link (e.g. the live Google Sheets itinerary) to keep.
@@ -306,7 +313,7 @@ function AddDocSheet({ tripId, category: start, online, onClose }: { tripId: str
 
   const saveLink = () => {
     if (!goodUrl) return setError('צריך כתובת מלאה שמתחילה ב־https://');
-    addTripLink(familyId, tripId, { url: goodUrl, title: title || titleFromUrl(goodUrl), category });
+    addTripLink(familyId, tripId, { url: goodUrl, title: title || titleFromUrl(goodUrl), category, group });
     onClose();
   };
 
@@ -324,7 +331,7 @@ function AddDocSheet({ tripId, category: start, online, onClose }: { tripId: str
     setBusy(true);
     setError('');
     try {
-      await uploadTripDoc(familyId, tripId, file, category, title);
+      await uploadTripDoc(familyId, tripId, file, category, title, group);
       onClose();
     } catch {
       setError('ההעלאה לא הצליחה. בדקו את החיבור ונסו שוב.');
@@ -398,6 +405,7 @@ function AddDocSheet({ tripId, category: start, online, onClose }: { tripId: str
           <span className="field-label">קטגוריה</span>
           <CategoryPicker value={category} onChange={setCategory} />
         </div>
+        <GroupPicker value={group} onChange={setGroup} groups={groupsFor(category)} />
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
           {mode === 'link' ? (
@@ -418,12 +426,13 @@ function AddDocSheet({ tripId, category: start, online, onClose }: { tripId: str
   );
 }
 
-function DocSheet({ doc, pages, url, online, onClose }: { doc: TripDoc; pages: QuickPage[]; url?: string; online: boolean; onClose: () => void }) {
+function DocSheet({ doc, groupsFor, pages, url, online, onClose }: { doc: TripDoc; groupsFor: (c: TripCategory) => string[]; pages: QuickPage[]; url?: string; online: boolean; onClose: () => void }) {
   const { familyId } = useFamily();
   const [zoom, setZoom] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(doc.title);
   const [category, setCategory] = useState<TripCategory>(doc.category);
+  const [group, setGroup] = useState(doc.group ?? '');
   const [note, setNote] = useState('');
 
   // Without a connection the original comes from this phone's copy.
@@ -448,7 +457,7 @@ function DocSheet({ doc, pages, url, online, onClose }: { doc: TripDoc; pages: Q
           </button>
         </div>
         <span className="muted">
-          {categoryLabel(doc.category)} · {kindLabel(doc.contentType)} · {sizeLabel(doc.size)}
+          {[categoryLabel(doc.category), doc.group].filter(Boolean).join(' · ')} · {kindLabel(doc.contentType)} · {sizeLabel(doc.size)}
         </span>
         {url && online ? (
           <a className="button-link primary-link" href={url} target="_blank" rel="noopener">
@@ -473,12 +482,13 @@ function DocSheet({ doc, pages, url, online, onClose }: { doc: TripDoc; pages: Q
         )}
 
         {editing ? (
-          <form className="trip-form" onSubmit={(e) => { e.preventDefault(); if (title.trim()) { updateTripDoc(familyId, doc.id, { title, category }); setEditing(false); } }}>
+          <form className="trip-form" onSubmit={(e) => { e.preventDefault(); if (title.trim()) { updateTripDoc(familyId, doc.id, { title, category, group }); setEditing(false); } }}>
             <label>
               <span className="field-label">שם המסמך</span>
               <input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
             </label>
             <CategoryPicker value={category} onChange={setCategory} />
+            <GroupPicker value={group} onChange={setGroup} groups={groupsFor(category)} />
             <div className="sheet-actions">
               <button className="primary" disabled={!title.trim()}>שמירה</button>
               <button type="button" onClick={() => setEditing(false)}>ביטול</button>
@@ -486,7 +496,7 @@ function DocSheet({ doc, pages, url, online, onClose }: { doc: TripDoc; pages: Q
           </form>
         ) : (
           <div className="sheet-actions">
-            <button onClick={() => setEditing(true)}>שינוי שם או קטגוריה</button>
+            <button onClick={() => setEditing(true)}>שינוי שם, קטגוריה או קבוצה</button>
             <button
               className="danger"
               onClick={async () => {
@@ -506,11 +516,12 @@ function DocSheet({ doc, pages, url, online, onClose }: { doc: TripDoc; pages: Q
   );
 }
 
-function LinkSheet({ link, onClose }: { link: TripLink; onClose: () => void }) {
+function LinkSheet({ link, groupsFor, onClose }: { link: TripLink; groupsFor: (c: TripCategory) => string[]; onClose: () => void }) {
   const { familyId } = useFamily();
   const [title, setTitle] = useState(link.title);
   const [url, setUrl] = useState(link.url);
   const [category, setCategory] = useState<TripCategory>(link.category);
+  const [group, setGroup] = useState(link.group ?? '');
   const good = cleanUrl(url);
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -522,7 +533,7 @@ function LinkSheet({ link, onClose }: { link: TripLink; onClose: () => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!good || !title.trim()) return;
-          updateTripLink(familyId, link.id, { title, url: good, category });
+          updateTripLink(familyId, link.id, { title, url: good, category, group });
           onClose();
         }}
       >
@@ -542,6 +553,7 @@ function LinkSheet({ link, onClose }: { link: TripLink; onClose: () => void }) {
         </label>
         {!good && url.trim() !== '' && <p className="error">צריך כתובת מלאה שמתחילה ב־https://</p>}
         <CategoryPicker value={category} onChange={setCategory} />
+        <GroupPicker value={group} onChange={setGroup} groups={groupsFor(category)} />
         <div className="sheet-actions">
           <button className="primary" disabled={!good || !title.trim()}>שמירה</button>
           <button
@@ -644,6 +656,27 @@ function CategoryPicker({ value, onChange }: { value: TripCategory; onChange: (c
           {c.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** An optional group inside the category ("טיסות פנים"): typed once, then picked from those already used. */
+function GroupPicker({ value, onChange, groups }: { value: string; onChange: (g: string) => void; groups: string[] }) {
+  return (
+    <div className="group-pick">
+      <label>
+        <span className="field-label">קבוצה (לא חובה)</span>
+        <input value={value} maxLength={40} placeholder="למשל: טיסות פנים" onChange={(e) => onChange(e.target.value)} />
+      </label>
+      {groups.length > 0 && (
+        <div className="chips" role="group" aria-label="קבוצות קיימות">
+          {groups.map((g) => (
+            <button type="button" key={g} className={value.trim() === g ? 'chip on' : 'chip'} aria-pressed={value.trim() === g} onClick={() => onChange(value.trim() === g ? '' : g)}>
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
