@@ -296,8 +296,8 @@ async function main() {
     await dad.page.getByRole('dialog', { name: 'צבע המזוודה' }).getByRole('button', { name: 'סגול' }).click();
     await dad.page.getByRole('button', { name: '→ במזוודה' }).click();
     assert.equal(await colorOf('המזוודה של רומי'), 'rgb(142, 36, 170)', 'Romi\'s suitcase is now purple');
-    const romiPic = await dad.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).locator('.pack-thumb img').getAttribute('src');
-    assert.ok(decodeURIComponent(romiPic).includes('#8e24aa'), 'the suitcase itself is painted purple');
+    const romiPic = await dad.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).locator('.pack-thumb svg').evaluate((el) => getComputedStyle(el).color);
+    assert.equal(romiPic, 'rgb(142, 36, 170)', 'the suitcase itself is drawn in purple');
     await shot(dad, 'pack-menu-colors');
     await dad.page.getByRole('button', { name: 'כל המזוודות ברשימה אחת' }).click();
     const guy = dad.page.getByRole('region', { name: 'המזוודה של גיא' });

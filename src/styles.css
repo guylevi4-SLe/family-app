@@ -1375,22 +1375,16 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .trip-group h3 { margin: 6px 0 0; font-size: 1rem; color: var(--muted); }
 .group-pick { display: grid; gap: 8px; }
 .pack-thumb { display: grid; place-items: center; background: color-mix(in srgb, var(--list-color) 10%, #fff); border: 2px solid var(--list-color); }
-.pack-thumb .cat-img { width: 34px; height: 34px; }
 .pack-all { display: grid; gap: 4px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); border-inline-start: 6px solid var(--list-color, var(--line)); }
 .pack-all h3 { margin: 0 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1.1rem; }
 .pack-all h3 .muted { font-size: 0.85rem; font-weight: 400; }
 
 .pack-all h3 bdi { flex: 1; color: var(--list-color, inherit); }
 .pack-swatch { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--list-color) 22%, #fff); border: 2px solid var(--list-color); align-self: center; }
-.pack-swatch .cat-img { width: 24px; height: 24px; }
 .list-hero.tinted .list-emoji { background: color-mix(in srgb, var(--list-color) 22%, #fff); border: 2px solid var(--list-color); }
-.list-picture img { width: 32px; height: 32px; }
 .list-hero.tinted .list-emoji .list-icon { color: #fff; }
 .color-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .color-pick button { min-height: 48px; border-radius: 14px; border: 3px solid transparent; }
 .color-pick button.on { border-color: var(--text); box-shadow: 0 0 0 2px #fff inset; }
-.cat-img { display: block; width: 46px; height: 46px; object-fit: contain; }
-.cat-icon.small .cat-img { width: 26px; height: 26px; }
-.cat-pick .cat-img { width: 22px; height: 22px; }
+.cat-svg { display: block; color: var(--accent); }
 .trip-day-row .trip-day-icon { display: grid; place-items: center; }
-.trip-day-row .trip-day-icon img { width: 28px; height: 28px; }
