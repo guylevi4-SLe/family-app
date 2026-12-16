@@ -120,3 +120,19 @@ describe('trips in the calendar', () => {
     expect(upcomingTrips([t], '2026-06-01', '2026-09-01')).toEqual([]);
   });
 });
+
+import { tripAsEvent } from '../src/data/trips';
+import { googleCalendarLink, icsText } from '../src/data/events';
+
+describe('a trip in my own calendar', () => {
+  const trip = { id: 't1', title: 'יוון', destination: 'אתונה', startDate: '2027-01-10', endDate: '2027-01-14', pending: false };
+  it('is one all-day event from leaving to coming back, with the destination', () => {
+    const ics = icsText(tripAsEvent(trip), false);
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270110');
+    expect(ics).toContain('DTEND;VALUE=DATE:20270115');
+    expect(ics).toContain('SUMMARY:יוון');
+    expect(ics).toContain('LOCATION:אתונה');
+    expect(ics).toContain('TRANSP:OPAQUE');
+    expect(decodeURIComponent(googleCalendarLink(tripAsEvent(trip), false))).toContain('dates=20270110/20270115');
+  });
+});

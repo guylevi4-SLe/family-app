@@ -162,6 +162,11 @@ async function main() {
     assert.match(await dad.page.locator('.trip-card').textContent(), /בעוד 12 ימים/);
     assert.equal(await dad.page.locator('.cat-tile').count(), 8, 'the trip opens on a grid of 7 categories and the suitcase');
     await shot(dad, 'trip-page');
+    const gcal = await dad.page.getByRole('group', { name: 'הוספה ליומן שלי' }).getByRole('link', { name: 'יומן Google' }).getAttribute('href');
+    assert.ok(gcal.includes(`dates=${iso(12).replace(/-/g, '')}%2F`), 'the Google link covers the trip from the day it leaves');
+    const [ics] = await Promise.all([dad.page.waitForEvent('download'), dad.page.getByRole('group', { name: 'הוספה ליומן שלי' }).getByRole('button', { name: 'יומן Apple' }).click()]);
+    const icsBody = await (await import('node:fs/promises')).readFile(await ics.path(), 'utf8');
+    assert.ok(icsBody.includes(`DTSTART;VALUE=DATE:${iso(12).replace(/-/g, '')}`) && icsBody.includes('LOCATION:אתונה'), 'the calendar file holds the trip');
     await dad.page.getByRole('button', { name: '→ כל הטיולים' }).click();
     await dad.page.locator('.trip-row', { hasText: 'יוון' }).waitFor();
     await shot(dad, 'trips-list');

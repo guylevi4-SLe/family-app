@@ -1,7 +1,7 @@
 import { collection, deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { reportWriteError } from './items';
-import { isoDate } from './events';
+import { isoDate, type FamilyEvent } from './events';
 import { daysUntil } from './birthdays';
 
 /** A family trip abroad: where, and from when to when (its documents come later). */
@@ -78,4 +78,9 @@ export const tripOnDay = (t: Pick<Trip, 'startDate' | 'endDate'>, day: string) =
 /** The trips shown in the calendar's upcoming list, under the day they start (today once they started). */
 export function upcomingTrips<T extends Pick<Trip, 'startDate' | 'endDate'>>(trips: T[], today: string, until: string) {
   return trips.filter((t) => t.endDate >= today && t.startDate <= until).map((trip) => ({ trip, day: trip.startDate < today ? today : trip.startDate }));
+}
+
+/** The trip as an all-day calendar event, for "add to my calendar" (a one-time copy). */
+export function tripAsEvent(t: Trip): FamilyEvent {
+  return { id: `trip-${t.id}`, title: t.title, date: t.startDate, endDate: t.endDate, time: '', endTime: '', location: t.destination, people: [], deleted: false, pending: false };
 }
