@@ -563,7 +563,7 @@ export function ListDetail({
   color?: string;
   colors?: readonly { name: string; value: string }[];
   /** A fixed picture in place of the changeable icon (a suitcase list's suitcase). */
-  picture?: string;
+  picture?: ReactNode;
 }) {
   const { familyId } = useFamily();
   const [text, setText] = useState('');
@@ -676,7 +676,7 @@ export function ListDetail({
 
       <div className={color ? 'list-hero tinted' : 'list-hero'} style={color ? ({ '--list-color': color } as CSSProperties) : undefined}>
         {picture ? (
-          <span className="list-emoji list-picture" aria-hidden="true"><img src={picture} alt="" /></span>
+          <span className="list-emoji list-picture" aria-hidden="true">{picture}</span>
         ) : (
           <IconButton value={list.emoji} open={picking} setOpen={setPicking} onPick={(v) => updateList(familyId, list.id, { emoji: v })} />
         )}

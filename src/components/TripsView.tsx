@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CloudOff, FileText, Link2, Pencil, Plane } from 'lucide-react';
-import { TRIP_ICON, luggageIn } from './tripIcons';
+import { TripIcon } from './tripIcons';
 import { addTrip, deleteTrip, splitTrips, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
 import {
   ACCEPT,
@@ -183,7 +183,7 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
     return (
       <section className="trip-page" aria-label={trip.title}>
         {packOpen ? (
-          <ListDetail list={packOpen} entries={entries.filter((e) => e.listId === packOpen.id).sort((a, b) => a.order - b.order)} onBack={() => setPack('menu')} backLabel="במזוודה" color={packColors(packLists).get(packOpen.id)} colors={PACK_COLORS} picture={luggageIn(packColors(packLists).get(packOpen.id))} />
+          <ListDetail list={packOpen} entries={entries.filter((e) => e.listId === packOpen.id).sort((a, b) => a.order - b.order)} onBack={() => setPack('menu')} backLabel="במזוודה" color={packColors(packLists).get(packOpen.id)} colors={PACK_COLORS} picture={<TripIcon id="luggage" size={30} color={packColors(packLists).get(packOpen.id)} />} />
         ) : (
           <PackingPage trip={trip} lists={packLists} entries={entries} showAll={pack === 'all'} onOpen={setPack} onBack={() => setPack(pack === 'menu' ? null : 'menu')} />
         )}
@@ -219,7 +219,7 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
                 <li key={c.id}>
                   <button className="cat-tile" onClick={() => { setCat(c.id); setGrp(null); }}>
                     <span className="cat-icon" aria-hidden="true">
-                      <img className="cat-img" src={TRIP_ICON[c.id]} alt="" />
+                      <TripIcon id={c.id} />
                       {n > 0 && <span className="cat-count">{n}</span>}
                     </span>
                     <span className="cat-label">{c.label}</span>
@@ -231,7 +231,7 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
             <li>
               <button className="cat-tile" onClick={() => setPack('menu')}>
                 <span className="cat-icon" aria-hidden="true">
-                  <img className="cat-img" src={TRIP_ICON['luggage']} alt="" />
+                  <TripIcon id="luggage" />
                   {packLists.length > 0 && <span className="cat-count">{packLists.length}</span>}
                 </span>
                 <span className="cat-label">במזוודה</span>
@@ -262,7 +262,7 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
       ) : (
         <div className="trip-cat">
           <h2 className="cat-head">
-            <span className="cat-icon small" aria-hidden="true">{cat && <img className="cat-img" src={TRIP_ICON[cat]} alt="" />}</span>
+            <span className="cat-icon small" aria-hidden="true">{cat && <TripIcon id={cat} size={22} />}</span>
             {grp ?? catInfo?.label}
           </h2>
           <button className="primary" onClick={() => setAdding(true)}>
@@ -279,7 +279,7 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
                     <li key={group}>
                       <button className="cat-tile" onClick={() => setGrp(group)}>
                         <span className="cat-icon" aria-hidden="true">
-                          {cat && <img className="cat-img" src={TRIP_ICON[cat]} alt="" />}
+                          {cat && <TripIcon id={cat} />}
                           <span className="cat-count">{items.length}</span>
                         </span>
                         <span className="cat-label">{group}</span>
@@ -708,7 +708,7 @@ function CategoryPicker({ value, onChange }: { value: TripCategory; onChange: (c
       {TRIP_CATEGORIES.map((c) => (
         <button type="button" key={c.id} className={value === c.id ? 'on' : ''} aria-pressed={value === c.id} onClick={() => onChange(c.id)}>
           <span className="cat-icon small" aria-hidden="true">
-            <img className="cat-img" src={TRIP_ICON[c.id]} alt="" />
+            <TripIcon id={c.id} size={20} />
           </span>
           {c.label}
         </button>
@@ -752,7 +752,7 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
         → {showAll ? 'במזוודה' : trip.title}
       </button>
       <h2 className="cat-head">
-        <span className="cat-icon small" aria-hidden="true"><img className="cat-img" src={TRIP_ICON['luggage']} alt="" /></span>
+        <span className="cat-icon small" aria-hidden="true"><TripIcon id="luggage" size={22} /></span>
         {showAll ? 'כל המזוודות' : 'במזוודה'}
       </h2>
       {showAll ? (
@@ -761,7 +761,7 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
           return (
             <section key={l.id} className="pack-all" aria-label={l.title} style={{ '--list-color': colors.get(l.id) } as CSSProperties}>
               <h3>
-                <span className="pack-swatch" aria-hidden="true"><img className="cat-img" src={luggageIn(colors.get(l.id))} alt="" /></span>
+                <span className="pack-swatch" aria-hidden="true"><TripIcon id="luggage" size={24} color={colors.get(l.id)} /></span>
                 <bdi>{l.title}</bdi>
                 <span className="muted">{packedLabel(rows)}</span>
               </h3>
@@ -815,7 +815,7 @@ function PackingPage({ trip, lists, entries, showAll, onOpen, onBack }: { trip: 
                   <li key={l.id}>
                     <button className="trip-doc" onClick={() => onOpen(l.id)}>
                       <span className="doc-thumb pack-thumb" aria-hidden="true" style={{ '--list-color': colors.get(l.id) } as CSSProperties}>
-                        <img className="cat-img" src={luggageIn(colors.get(l.id))} alt="" />
+                        <TripIcon id="luggage" size={28} color={colors.get(l.id)} />
                       </span>
                       <span className="bday-main">
                         <strong><bdi>{l.title}</bdi></strong>

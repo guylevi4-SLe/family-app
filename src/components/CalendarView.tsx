@@ -20,7 +20,7 @@ import { addTask, toggleDone, type Task } from '../data/tasks';
 import { birthdaysBetween, birthdayTitle, type Birthday, type BirthdayOn } from '../data/birthdays';
 import { whenLabel } from './BirthdaysSheet';
 import { tripDates, tripOnDay, upcomingTrips, type Trip } from '../data/trips';
-import { TRIP_ICON } from './tripIcons';
+import { TripIcon } from './tripIcons';
 import { memberName, useFamily } from './FamilyContext';
 import { CommentButton } from './CommentButton';
 import { MoreMenu } from './MoreMenu';
@@ -373,7 +373,7 @@ function TripDayRow({ trip, day, onOpen }: { trip: Trip; day: string; onOpen: ()
   return (
     <li className="row trip-day-row">
       <button className="check-area" onClick={onOpen}>
-        <span className="time trip-day-icon" aria-hidden="true"><img src={TRIP_ICON.flights} alt="" /></span>
+        <span className="time trip-day-icon" aria-hidden="true"><TripIcon id="flights" size={24} /></span>
         <span className="name">
           {trip.title}
           <span className="sub">
