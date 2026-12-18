@@ -1388,3 +1388,5 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .color-pick button.on { border-color: var(--text); box-shadow: 0 0 0 2px #fff inset; }
 .cat-svg { display: block; color: var(--accent); }
 .trip-day-row .trip-day-icon { display: grid; place-items: center; }
+.trip-cal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.trip-cal .muted { font-size: 0.9rem; }

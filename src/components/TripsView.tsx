@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CloudOff, FileText, Link2, Pencil, Plane } from 'lucide-react';
 import { TripIcon } from './tripIcons';
-import { addTrip, deleteTrip, splitTrips, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
+import { addTrip, deleteTrip, splitTrips, tripAsEvent, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
+import { downloadIcs, googleCalendarLink } from '../data/events';
 import {
   ACCEPT,
   MAX_FILE_MB,
@@ -206,6 +207,15 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
             <span className="muted">
               {tripDates(trip)} · {tripWhen(trip)}
             </span>
+            <div className="trip-cal" role="group" aria-label="הוספה ליומן שלי">
+              <span className="muted">הוספה ליומן שלי:</span>
+              <a className="button-link" href={googleCalendarLink(tripAsEvent(trip), false)} target="_blank" rel="noopener noreferrer">
+                יומן Google
+              </a>
+              <button type="button" className="small" onClick={() => downloadIcs(tripAsEvent(trip), false)}>
+                יומן Apple
+              </button>
+            </div>
           </div>
           {total > 0 && (
             <p className={`muted trip-offline${have === total ? ' ready' : ''}`} role="status">
