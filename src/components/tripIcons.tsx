@@ -1,5 +1,5 @@
 // The trip categories' line icons, drawn like the rest of the app's icons.
-import { BedDouble, Car, FolderOpen, Luggage, Map, Plane, ShieldCheck, Ticket, type LucideIcon } from 'lucide-react';
+import { BedDouble, Car, FolderOpen, Images, Luggage, Map, Plane, ShieldCheck, Ticket, type LucideIcon } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
   flights: Plane,
@@ -8,6 +8,7 @@ const ICONS: Record<string, LucideIcon> = {
   attractions: Ticket,
   insurance: ShieldCheck,
   itinerary: Map,
+  photos: Images,
   other: FolderOpen,
   luggage: Luggage,
 };

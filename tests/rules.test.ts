@@ -674,6 +674,8 @@ describe('trip documents', () => {
     await assertFails(setDoc(dref('dad', 'd2'), { ...D, path: path })); // the path must name the document itself
     await assertFails(setDoc(dref('dad', 'd2'), { ...D, tripId: 'no-such-trip', path: 'families/levi/trips/no-such-trip/d2/x.pdf' }));
     await assertFails(setDoc(dref('dad', 'd2'), { ...D, category: 'secrets', path: 'families/levi/trips/t1/d2/x.pdf' }));
+    // Photos stay in Google Photos: no uploads in that category.
+    await assertFails(setDoc(dref('dad', 'd2'), { ...D, category: 'photos', path: 'families/levi/trips/t1/d2/x.pdf' }));
     await assertFails(setDoc(dref('dad', 'd2'), { ...D, size: 30 * 1024 * 1024, path: 'families/levi/trips/t1/d2/x.pdf' }));
     await assertFails(setDoc(doc(db('neighbor'), 'families', 'levi', 'tripDocs', 'd5'), { ...D, createdBy: 'neighbor', path: 'families/levi/trips/t1/d5/x.pdf' }));
     await assertFails(getDoc(dref('neighbor')));
@@ -710,6 +712,7 @@ describe('trip links', () => {
     await assertFails(setDoc(ref('dad', 'l2'), { ...L, createdBy: 'daughter' }));
     await assertSucceeds(updateDoc(ref('dad'), { title: 'מסלול', url: 'https://example.com/plan' }));
     await assertSucceeds(setDoc(ref('dad', 'l4'), { ...L, group: 'צפון' }));
+    await assertSucceeds(setDoc(ref('dad', 'l6'), { ...L, category: 'photos', title: 'כל הטיול', url: 'https://photos.app.goo.gl/abc123' }));
     await assertFails(setDoc(ref('dad', 'l5'), { ...L, group: 'x'.repeat(41) }));
     await assertSucceeds(updateDoc(ref('dad'), { group: '' }));
     await assertFails(updateDoc(ref('dad'), { tripId: 'other' }));
