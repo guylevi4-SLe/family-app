@@ -49,6 +49,7 @@ export function linkKind(url: string) {
     return 'גוגל';
   }
   if (host === 'drive.google.com') return 'גוגל דרייב';
+  if (host === 'photos.app.goo.gl' || host === 'photos.google.com') return 'גוגל תמונות';
   if (host === 'maps.google.com' || host === 'maps.app.goo.gl' || (host.endsWith('google.com') && u.pathname.startsWith('/maps'))) return 'גוגל מפות';
   return host;
 }
@@ -56,7 +57,7 @@ export function linkKind(url: string) {
 /** A starting title from the address. */
 export function titleFromUrl(url: string) {
   const kind = linkKind(url);
-  return kind === 'גוגל שיטס' ? 'מסלול הטיול' : kind;
+  return kind === 'גוגל שיטס' ? 'מסלול הטיול' : kind === 'גוגל תמונות' ? 'אלבום הטיול' : kind;
 }
 
 const clean = (f: TripLinkFields) => ({ category: f.category, group: cleanGroup(f.group), title: f.title.trim().slice(0, 60) || titleFromUrl(f.url), url: f.url });

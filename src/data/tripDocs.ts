@@ -11,6 +11,7 @@ export const TRIP_CATEGORIES = [
   { id: 'attractions', label: 'אטרקציות וכרטיסים', icon: '🎟️' },
   { id: 'insurance', label: 'ביטוח', icon: '🛡️' },
   { id: 'itinerary', label: 'מסלול', icon: '🗺️' },
+  { id: 'photos', label: 'תמונות', icon: '🖼️' }, // links to Google Photos albums only, no uploads
   { id: 'other', label: 'אחר', icon: '📎' },
 ] as const;
 export type TripCategory = (typeof TRIP_CATEGORIES)[number]['id'];

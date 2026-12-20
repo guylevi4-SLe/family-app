@@ -414,7 +414,7 @@ service cloud.firestore {
       // A link kept with a trip (e.g. a live Google Sheets itinerary): https only.
       match /tripLinks/{linkId} {
         function validLink() {
-          return data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'other']
+          return data().category in ['flights', 'stay', 'transport', 'attractions', 'insurance', 'itinerary', 'photos', 'other']
             && shortString(data().title, 60) && data().title.size() > 0
             && shortString(data().url, 1000) && data().url.matches('^https://[^ ]+$')
             && validGroup();

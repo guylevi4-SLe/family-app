@@ -276,9 +276,17 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
             {grp ?? catInfo?.label}
           </h2>
           <button className="primary" onClick={() => setAdding(true)}>
-            + הוספת מסמך
+            {cat === 'photos' ? '+ קישור לאלבום' : '+ הוספת מסמך'}
           </button>
-          {(grp !== null ? itemsOf(cat, grp).length : count(cat)) === 0 && <p className="empty">{cat === 'itinerary' ? 'עוד אין כאן כלום. אפשר לצרף קובץ, או קישור למסלול החי בגוגל שיטס.' : 'עוד אין כאן מסמכים. מצרפים קובץ (PDF, אקסל, וורד או צילום) או קישור.'}</p>}
+          {(grp !== null ? itemsOf(cat, grp).length : count(cat)) === 0 && (
+            <p className="empty">
+              {cat === 'photos'
+                ? 'עוד אין כאן אלבומים. מדביקים קישור לאלבום משותף בגוגל תמונות, והוא נפתח באפליקציה של גוגל תמונות.'
+                : cat === 'itinerary'
+                  ? 'עוד אין כאן כלום. אפשר לצרף קובץ, או קישור למסלול החי בגוגל שיטס.'
+                  : 'עוד אין כאן מסמכים. מצרפים קובץ (PDF, אקסל, וורד או צילום) או קישור.'}
+            </p>
+          )}
           {grp !== null ? (
             list(byGroup(itemsOf(cat, grp)).flatMap((x) => x.items), grp)
           ) : (
@@ -374,9 +382,12 @@ function AddDocSheet({ tripId, category: start, group: startGroup, groupsFor, on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // A file to upload, or a link (e.g. the live Google Sheets itinerary) to keep.
-  const [mode, setMode] = useState<'file' | 'link'>('file');
+  const [mode, setMode] = useState<'file' | 'link'>(start === 'photos' ? 'link' : 'file');
   const [url, setUrl] = useState('');
   const goodUrl = cleanUrl(url);
+  // Photos stay in Google Photos: that category holds album links only.
+  const album = start === 'photos';
+  const photos = category === 'photos';
 
   const saveLink = () => {
     if (!goodUrl) return setError('צריך כתובת מלאה שמתחילה ב־https://');
@@ -408,14 +419,14 @@ function AddDocSheet({ tripId, category: start, group: startGroup, groupsFor, on
 
   return (
     <div className="sheet-backdrop" onClick={busy ? undefined : onClose}>
-      <form className="sheet trip-form" role="dialog" aria-label="מסמך חדש" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (mode === 'link') saveLink(); else upload(); }}>
+      <form className="sheet trip-form" role="dialog" aria-label={album ? 'אלבום חדש' : 'מסמך חדש'} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (mode === 'link') saveLink(); else upload(); }}>
         <div className="sheet-head">
-          <h2>מסמך חדש</h2>
+          <h2>{album ? 'אלבום חדש' : 'מסמך חדש'}</h2>
           <button type="button" className="icon-button" aria-label="סגירה" onClick={onClose} disabled={busy}>
             ✕
           </button>
         </div>
-        <div className="chips" role="radiogroup" aria-label="מה מוסיפים">
+        {!album && <div className="chips" role="radiogroup" aria-label="מה מוסיפים">
           {(['file', 'link'] as const).map((m) => (
             <button
               type="button"
@@ -426,12 +437,13 @@ function AddDocSheet({ tripId, category: start, group: startGroup, groupsFor, on
               onClick={() => {
                 setMode(m);
                 setError('');
+                if (m === 'file' && category === 'photos') setCategory('other');
               }}
             >
               {m === 'file' ? 'קובץ' : 'קישור (למשל גוגל שיטס)'}
             </button>
           ))}
-        </div>
+        </div>}
         {mode === 'link' ? (
           <label>
             <span className="field-label">כתובת הקישור</span>
@@ -440,7 +452,7 @@ function AddDocSheet({ tripId, category: start, group: startGroup, groupsFor, on
               type="text"
               inputMode="url"
               value={url}
-              placeholder="https://docs.google.com/spreadsheets/…"
+              placeholder={photos ? 'https://photos.app.goo.gl/…' : 'https://docs.google.com/spreadsheets/…'}
               onChange={(e) => {
                 setUrl(e.target.value);
                 setError('');
@@ -448,7 +460,11 @@ function AddDocSheet({ tripId, category: start, group: startGroup, groupsFor, on
                 if (u && !title) setTitle(titleFromUrl(u));
               }}
             />
-            <span className="muted link-hint">הקישור פותח את הקובץ החי, כך שכולם רואים ומעדכנים את אותו קובץ. ההרשאות נשארות של גוגל.</span>
+            <span className="muted link-hint">
+              {photos
+                ? 'מדביקים קישור לאלבום משותף (בגוגל תמונות: שיתוף ← יצירת קישור), כדי שכל המשפחה תוכל לפתוח אותו. התמונות נשארות בגוגל.'
+                : 'הקישור פותח את הקובץ החי, כך שכולם רואים ומעדכנים את אותו קובץ. ההרשאות נשארות של גוגל.'}
+            </span>
           </label>
         ) : (
           <>
@@ -465,19 +481,21 @@ function AddDocSheet({ tripId, category: start, group: startGroup, groupsFor, on
           </>
         )}
         <label>
-          <span className="field-label">{mode === 'link' ? 'שם הקישור' : 'שם המסמך'}</span>
-          <input value={title} maxLength={60} placeholder={mode === 'link' ? 'למשל: מסלול הטיול' : 'למשל: כרטיסי טיסה הלוך'} onChange={(e) => setTitle(e.target.value)} />
+          <span className="field-label">{photos ? 'שם האלבום' : mode === 'link' ? 'שם הקישור' : 'שם המסמך'}</span>
+          <input value={title} maxLength={60} placeholder={photos ? 'למשל: כל הטיול' : mode === 'link' ? 'למשל: מסלול הטיול' : 'למשל: כרטיסי טיסה הלוך'} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <div>
-          <span className="field-label">קטגוריה</span>
-          <CategoryPicker value={category} onChange={setCategory} />
-        </div>
+        {!album && (
+          <div>
+            <span className="field-label">קטגוריה</span>
+            <CategoryPicker value={category} onChange={setCategory} links={mode === 'link'} />
+          </div>
+        )}
         <GroupPicker value={group} onChange={setGroup} groups={groupsFor(category)} />
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
           {mode === 'link' ? (
             <button className="primary" disabled={!url.trim()}>
-              שמירת הקישור
+              {photos ? 'שמירת האלבום' : 'שמירת הקישור'}
             </button>
           ) : (
             <button className="primary" disabled={!file || !online || busy}>
@@ -619,7 +637,7 @@ function LinkSheet({ link, groupsFor, onClose }: { link: TripLink; groupsFor: (c
           <input dir="ltr" type="text" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
         {!good && url.trim() !== '' && <p className="error">צריך כתובת מלאה שמתחילה ב־https://</p>}
-        <CategoryPicker value={category} onChange={setCategory} />
+        <CategoryPicker value={category} onChange={setCategory} links />
         <GroupPicker value={group} onChange={setGroup} groups={groupsFor(category)} />
         <div className="sheet-actions">
           <button className="primary" disabled={!good || !title.trim()}>שמירה</button>
@@ -712,10 +730,11 @@ function TripForm({ trip, onDone }: { trip: Trip | null; onDone: (openId?: strin
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString('he-IL', { month: 'long' }));
 
 /** The categories as a grid of tiles, each with its picture. */
-function CategoryPicker({ value, onChange }: { value: TripCategory; onChange: (c: TripCategory) => void }) {
+/** `links`: photos (album links only) can be picked too. */
+function CategoryPicker({ value, onChange, links = false }: { value: TripCategory; onChange: (c: TripCategory) => void; links?: boolean }) {
   return (
     <div className="cat-pick" role="group" aria-label="קטגוריה">
-      {TRIP_CATEGORIES.map((c) => (
+      {TRIP_CATEGORIES.filter((c) => links || c.id !== 'photos').map((c) => (
         <button type="button" key={c.id} className={value === c.id ? 'on' : ''} aria-pressed={value === c.id} onClick={() => onChange(c.id)}>
           <span className="cat-icon small" aria-hidden="true">
             <TripIcon id={c.id} size={20} />
