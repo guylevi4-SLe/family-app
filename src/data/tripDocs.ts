@@ -254,3 +254,16 @@ export async function fileFromDevice(id: string): Promise<Blob | null> {
   const res = await (await caches.open(CACHE)).match(cacheKey(id));
   return res ? res.blob() : null;
 }
+
+/** The original as a file to send on (WhatsApp, mail…): this phone's copy, else from storage. */
+export async function fileToShare(d: Pick<TripDoc, 'id' | 'path' | 'contentType' | 'fileName'>): Promise<File | null> {
+  let blob = await fileFromDevice(d.id);
+  if (!blob) {
+    try {
+      blob = await getBlob(ref(storage, d.path));
+    } catch {
+      return null;
+    }
+  }
+  return new File([blob], d.fileName, { type: d.contentType });
+}

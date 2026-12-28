@@ -84,3 +84,21 @@ export function upcomingTrips<T extends Pick<Trip, 'startDate' | 'endDate'>>(tri
 export function tripAsEvent(t: Trip): FamilyEvent {
   return { id: `trip-${t.id}`, title: t.title, date: t.startDate, endDate: t.endDate, time: '', endTime: '', location: t.destination, people: [], deleted: false, pending: false };
 }
+
+/** A link that opens the app on one category of a trip (e.g. all its flights). Only family members can see it. */
+export const tripCategoryLink = (origin: string, tripId: string, category: string) =>
+  `${origin}/?open=trip&trip=${encodeURIComponent(tripId)}&cat=${encodeURIComponent(category)}`;
+
+/** The trip and category a link names, or null. */
+export function readTripLink(href: string): { trip: string; cat: string | null } | null {
+  let q: URLSearchParams;
+  try {
+    q = new URL(href).searchParams;
+  } catch {
+    return null;
+  }
+  const trip = q.get('trip');
+  if (q.get('open') !== 'trip' || !trip || !/^[\w-]{1,64}$/.test(trip)) return null;
+  const cat = q.get('cat');
+  return { trip, cat: cat && /^[a-z]{1,20}$/.test(cat) ? cat : null };
+}
