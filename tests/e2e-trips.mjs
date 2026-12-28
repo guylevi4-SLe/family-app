@@ -328,6 +328,29 @@ async function main() {
     await home(kid);
     ok('the file goes out as is, and the link opens the flights on the other phone');
 
+    // In the family chat the link is tappable and opens in place, without leaving the app.
+    await dad.page.getByRole('navigation').getByRole('button', { name: 'צ׳אט' }).click();
+    await dad.page.getByLabel('כתיבת הודעה').fill(`הכרטיסים כאן: ${sharedLink.url}`);
+    await dad.page.getByLabel('כתיבת הודעה').press('Enter');
+    await kid.page.getByRole('navigation').getByRole('button', { name: 'צ׳אט' }).click();
+    const chatLink = kid.page.locator('.comment a.msg-link.app-link', { hasText: 'פתיחה באפליקציה' });
+    await chatLink.waitFor({ timeout: 15000 });
+    assert.match(await chatLink.getAttribute('href'), /\?open=trip&trip=/);
+    assert.equal(await chatLink.getAttribute('target'), null, 'an app link opens in place, not in a new tab');
+    await shot(kid, 'chat-link');
+    const pagesBefore = kid.page.context().pages().length;
+    await chatLink.click();
+    await kid.page.locator('.cat-head', { hasText: 'טיסות' }).waitFor({ timeout: 10000 });
+    assert.equal(kid.page.context().pages().length, pagesBefore, 'no new tab');
+    await backToTrip(kid);
+    await kid.page.getByRole('button', { name: '→ כל הטיולים' }).click();
+    await home(kid);
+    await home(dad);
+    await tile(dad).click();
+    await dad.page.locator('.trip-row', { hasText: 'יוון' }).click();
+    await dad.page.locator('.trip-card').waitFor();
+    ok('in the chat the link opens the flights inside the app');
+
     step('Suitcase lists: each starts from the ready list, and all show together');
     await dad.page.locator('.cat-tile', { hasText: 'במזוודה' }).click();
     const newPack = async (name) => {
