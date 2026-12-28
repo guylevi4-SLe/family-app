@@ -390,6 +390,8 @@ async function main() {
     await shot(dad, 'pack-color');
     await dad.page.getByRole('dialog', { name: 'צבע המזוודה' }).getByRole('button', { name: 'סגול' }).click();
     await dad.page.getByRole('button', { name: '→ במזוודה' }).click();
+    // The new color lands a moment after the tap (on a slow machine, after the list shows).
+    for (let i = 0; i < 50 && (await colorOf('המזוודה של רומי')) !== 'rgb(142, 36, 170)'; i++) await dad.page.waitForTimeout(100);
     assert.equal(await colorOf('המזוודה של רומי'), 'rgb(142, 36, 170)', 'Romi\'s suitcase is now purple');
     const romiPic = await dad.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).locator('.pack-thumb svg').evaluate((el) => getComputedStyle(el).color);
     assert.equal(romiPic, 'rgb(142, 36, 170)', 'the suitcase itself is drawn in purple');
