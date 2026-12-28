@@ -1157,27 +1157,37 @@ async function main() {
       await view.getByRole('checkbox', { name: 'להחליף סוללה' }).click();
       await view.locator('[role="checkbox"][aria-checked="true"]').waitFor();
       assert.ok((await bodyBox.inputValue()).endsWith('[x] להחליף סוללה'), 'ticking the box changes the text');
-      // Selecting a bold word on the formatted view (no editing) shows the buttons; bold again takes the bold off.
+      // Selecting a bold word on the formatted view (no editing) lights the buttons; bold again takes the bold off.
       // The selection wraps the bold element itself, as an iPhone makes it for a whole formatted word.
+      // The bar keeps its place while nothing is selected, so selecting never moves the text (that made copying hard).
+      const liveBar = lists.locator('.format-bar:not(.idle)');
+      await lists.locator('.format-bar.idle').waitFor();
+      const viewTop = () => view.evaluate((el) => el.getBoundingClientRect().top);
+      const topBefore = await viewTop();
       await view.locator('strong', { hasText: '1234' }).evaluate((el) => {
         const r = document.createRange();
         r.selectNode(el);
         getSelection().removeAllRanges();
         getSelection().addRange(r);
       });
+      await liveBar.waitFor();
+      assert.equal(await viewTop(), topBefore, 'selecting a word does not move the note');
       // Above the note, not under it, where a long note would push it out of sight.
-      const barBottom = await lists.getByRole('toolbar', { name: 'עיצוב טקסט' }).evaluate((el) => el.getBoundingClientRect().bottom);
+      const barBottom = await liveBar.evaluate((el) => el.getBoundingClientRect().bottom);
       assert.ok(barBottom <= (await view.evaluate((el) => el.getBoundingClientRect().top)), 'the buttons sit above the note');
-      await lists.getByRole('toolbar', { name: 'עיצוב טקסט' }).getByRole('button', { name: 'מודגש' }).click();
+      await liveBar.getByRole('button', { name: 'מודגש' }).click();
       await dad.page.waitForFunction(() => document.querySelector('textarea.note-body')?.value.includes('חניה: 1234\n'));
-      // The buttons go once used (on the selection change that follows the edit).
-      await lists.getByRole('toolbar', { name: 'עיצוב טקסט' }).waitFor({ state: 'detached', timeout: 5000 });
+      // The buttons fade once used (on the selection change that follows the edit).
+      await liveBar.waitFor({ state: 'detached', timeout: 5000 });
       await view.locator('.nf-h1').click();
       await bodyBox.evaluate((el) => document.activeElement === el);
       await dad.page.waitForTimeout(300);
-      assert.equal(await lists.getByRole('toolbar', { name: 'עיצוב טקסט' }).count(), 0, 'no buttons while just typing');
+      assert.equal(await liveBar.count(), 0, 'no live buttons while just typing');
+      const boxTop = () => bodyBox.evaluate((el) => el.getBoundingClientRect().top);
+      const boxBefore = await boxTop();
       await bodyBox.evaluate((el) => { const i = el.value.indexOf('קודים'); el.setSelectionRange(i, i + 5); });
-      await lists.getByRole('toolbar', { name: 'עיצוב טקסט' }).waitFor();
+      await liveBar.waitFor();
+      assert.equal(await boxTop(), boxBefore, 'selecting while typing does not move the text box');
       if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/note-format-edit.png` });
       // With a phone keyboard open (simulated: the visible area shrinks by 300px) the bar sits right on top of it.
       const kbTop = await dad.page.evaluate(() => {
@@ -1189,6 +1199,7 @@ async function main() {
       });
       const onKb = dad.page.locator('.format-bar.on-keyboard');
       await onKb.waitFor();
+      assert.equal(await boxTop(), boxBefore, 'the bar moving onto the keyboard does not move the text box');
       const box = await onKb.boundingBox();
       assert.ok(Math.abs(box.y + box.height - kbTop) <= 1, `bar bottom ${box.y + box.height} at the keyboard top ${kbTop}`);
       if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/note-format-keyboard.png` });
