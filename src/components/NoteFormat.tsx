@@ -231,16 +231,20 @@ function useKeyboardTop() {
 
 /**
  * Buttons that add the marks; they keep the keyboard and the selection where they are.
+ * The bar always holds its place above the note, faded while nothing is selected, so
+ * picking a word never pushes the text down under the finger (it made copying hard).
  * With the phone keyboard open the bar sits right on top of it, so scrolling never hides it.
  */
-export function FormatBar({ target, onChange, range }: { target: RefObject<HTMLTextAreaElement>; onChange: (v: string) => void; range?: { start: number; end: number } | null }) {
+export function FormatBar({ target, onChange, range, active }: { target: RefObject<HTMLTextAreaElement>; onChange: (v: string) => void; range?: { start: number; end: number } | null; active: boolean }) {
   const keyboardTop = useKeyboardTop();
-  const bar = (
+  const onKeyboard = active && keyboardTop !== null;
+  const bar = (floating: boolean, live: boolean) => (
     <div
-      className={`format-bar ${keyboardTop !== null ? 'on-keyboard' : ''}`}
-      style={keyboardTop !== null ? { top: keyboardTop } : undefined}
+      className={`format-bar ${floating ? 'on-keyboard' : ''} ${live ? '' : 'idle'}`}
+      style={floating ? { top: keyboardTop! } : undefined}
       role="toolbar"
       aria-label="עיצוב טקסט"
+      aria-disabled={!live}
     >
       {TOOLS.map((t) => (
         <button
@@ -266,11 +270,19 @@ export function FormatBar({ target, onChange, range }: { target: RefObject<HTMLT
             el.focus();
             el.setSelectionRange(toShown(el.value, r.start), toShown(el.value, r.end));
           }}
+          disabled={!live}
         >
           {t.icon}
         </button>
       ))}
     </div>
   );
-  return keyboardTop !== null ? createPortal(bar, document.body) : bar;
+  if (!onKeyboard) return bar(false, active);
+  // The in-page place stays (faded) while the live bar rides on the keyboard.
+  return (
+    <>
+      {bar(false, false)}
+      {createPortal(bar(true, true), document.body)}
+    </>
+  );
 }
