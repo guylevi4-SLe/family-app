@@ -724,6 +724,24 @@ describe('trip links', () => {
   });
 });
 
+describe('sending a trip category to family members', () => {
+  it('a member asks for a notification about an existing trip; nobody reads it back; other families cannot', async () => {
+    await setDoc(doc(db('dad'), 'families', 'levi', 'trips', 't1'), { title: 'יוון', destination: '', startDate: '2027-01-03', endDate: '2027-01-10', createdBy: 'dad', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'dad' });
+    const S = { tripId: 't1', category: 'flights', to: ['daughter'], authorUid: 'dad', authorName: 'גיא', createdAt: serverTimestamp() };
+    const ref = (who: Who, id = 's1') => doc(db(who), 'families', 'levi', 'sends', id);
+    await assertSucceeds(setDoc(ref('dad'), S));
+    await assertFails(getDoc(ref('dad')));
+    await assertFails(updateDoc(ref('dad'), { to: ['mom'] }));
+    await assertFails(deleteDoc(ref('dad')));
+    await assertFails(setDoc(ref('dad', 's2'), { ...S, tripId: 'no-such-trip' }));
+    await assertFails(setDoc(ref('dad', 's2'), { ...S, category: 'secrets' }));
+    await assertFails(setDoc(ref('dad', 's2'), { ...S, to: [] }));
+    await assertFails(setDoc(ref('dad', 's2'), { ...S, authorUid: 'daughter' }));
+    await assertFails(setDoc(ref('dad', 's2'), { ...S, url: 'https://evil.example' }));
+    await assertFails(setDoc(ref('neighbor', 's2'), { ...S, authorUid: 'neighbor' }));
+  });
+});
+
 describe('suitcase lists', () => {
   it('a list may belong to an existing trip of the family, and stays with it', async () => {
     await setDoc(doc(db('dad'), 'families', 'levi', 'trips', 't1'), { title: 'יוון', destination: '', startDate: '2027-01-03', endDate: '2027-01-10', createdBy: 'dad', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'dad' });

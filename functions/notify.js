@@ -26,4 +26,28 @@ function link(comment) {
   return `/?${q}`;
 }
 
-module.exports = { TARGET_COLLECTION, recipients, message, link };
+// A trip category sent to a family member ("שליחה לבן משפחה"): what it's called with "the".
+const TRIP_CATEGORY_THE = {
+  flights: 'הטיסות',
+  stay: 'הלינה',
+  transport: 'הרכב והתחבורה',
+  attractions: 'האטרקציות והכרטיסים',
+  insurance: 'הביטוח',
+  itinerary: 'המסלול',
+  photos: 'התמונות',
+  other: 'המסמכים',
+};
+
+/** The lock-screen text for a sent trip category, in the sender's words (so no he/she wording). */
+function sendMessage(send, tripTitle) {
+  const who = send.authorName || 'מישהו מהמשפחה';
+  const what = TRIP_CATEGORY_THE[send.category] || 'המסמכים';
+  return { title: tripTitle ? `${who} · ${tripTitle}` : who, body: `שלחתי לך את ${what} של הטיול` };
+}
+
+/** Where tapping it lands: the trip, open on that category. */
+function sendLink(send) {
+  return `/?${new URLSearchParams({ open: 'trip', trip: send.tripId, cat: send.category })}`;
+}
+
+module.exports = { TARGET_COLLECTION, TRIP_CATEGORY_THE, recipients, message, link, sendMessage, sendLink };

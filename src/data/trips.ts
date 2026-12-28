@@ -102,3 +102,19 @@ export function readTripLink(href: string): { trip: string; cat: string | null }
   const cat = q.get('cat');
   return { trip, cat: cat && /^[a-z]{1,20}$/.test(cat) ? cat : null };
 }
+
+/**
+ * "שליחה לבן משפחה": asks the notification function to tell these family members about a
+ * trip category; tapping the notification opens the app on it. Offline, it waits for the line.
+ */
+export function sendTripCategory(fid: string, tripId: string, category: string, to: string[]) {
+  const u = auth.currentUser!;
+  setDoc(doc(collection(db, 'families', fid, 'sends')), {
+    tripId,
+    category,
+    to: to.slice(0, 20),
+    authorUid: u.uid,
+    authorName: (u.displayName || u.email || '').split(' ')[0].slice(0, 80),
+    createdAt: serverTimestamp(),
+  }).catch(reportWriteError);
+}

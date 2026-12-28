@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { CloudOff, FileText, Link2, Pencil, Plane, Share2 } from 'lucide-react';
+import { BellRing, CloudOff, FileText, Link2, Pencil, Plane, Share2 } from 'lucide-react';
 import { TripIcon } from './tripIcons';
-import { addTrip, deleteTrip, splitTrips, tripAsEvent, tripCategoryLink, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
+import { addTrip, deleteTrip, sendTripCategory, splitTrips, tripAsEvent, tripCategoryLink, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
 import { downloadIcs, googleCalendarLink } from '../data/events';
 import {
   ACCEPT,
@@ -113,7 +113,7 @@ function TripRow({ trip, onOpen }: { trip: Trip; onOpen: () => void }) {
 }
 
 function TripPage({ trip, startCat = null, docs, links, packLists, entries, onBack, onEdit }: { trip: Trip; startCat?: TripCategory | null; docs: TripDoc[]; links: TripLink[]; packLists: FamilyList[]; entries: ListEntry[]; onBack: () => void; onEdit: () => void }) {
-  const { familyId } = useFamily();
+  const { familyId, me, members } = useFamily();
   const online = useOnline();
   const pages = useTripPages(familyId, trip.id);
   const { have, total } = useKeepOnDevice(trip.id, docs);
@@ -123,6 +123,8 @@ function TripPage({ trip, startCat = null, docs, links, packLists, entries, onBa
   // The trip opens on a grid of categories; a tap opens that category with its documents.
   const [cat, setCat] = useState<TripCategory | null>(startCat);
   const [shareNote, setShareNote] = useState('');
+  const [sending, setSending] = useState(false);
+  const others = members.filter((m) => m.id !== me.id);
   const catInfo = TRIP_CATEGORIES.find((c) => c.id === cat);
   const groupsFor = (c: TripCategory) => groupsIn([...docs, ...links], c);
   // A category's (or a group's) documents and links, in one list.
@@ -290,7 +292,25 @@ function TripPage({ trip, startCat = null, docs, links, packLists, entries, onBa
             <InlineIcon icon={Share2} size={18} />
             שיתוף קישור ל{catInfo?.label ?? 'קטגוריה'}
           </button>
+          {others.length > 0 && (
+            <button className="share-cat" onClick={() => setSending(true)}>
+              <InlineIcon icon={BellRing} size={18} />
+              שליחה לבן משפחה
+            </button>
+          )}
           {shareNote && <p className="muted share-note" role="status">{shareNote}</p>}
+          {sending && (
+            <SendSheet
+              what={catInfo?.label ?? ''}
+              onClose={() => setSending(false)}
+              onSend={(to) => {
+                sendTripCategory(familyId, trip.id, cat, to);
+                setSending(false);
+                const names = others.filter((m) => to.includes(m.id)).map((m) => m.displayName.split(' ')[0]).join(', ');
+                setShareNote(`${online ? 'נשלחה התראה' : 'ההתראה תישלח כשתחזור הקליטה'} ל${names}. היא מגיעה לטלפון שהופעלו בו התראות, ולחיצה עליה פותחת כאן את ה${catInfo?.label ?? 'קטגוריה'}.`);
+              }}
+            />
+          )}
           {(grp !== null ? itemsOf(cat, grp).length : count(cat)) === 0 && (
             <p className="empty">
               {cat === 'photos'
@@ -334,6 +354,36 @@ function TripPage({ trip, startCat = null, docs, links, packLists, entries, onBa
 }
 
 /** Opens the phone's share sheet with a link, or copies it where there is none. Returns what to tell the person. */
+/** Picks who gets a notification about this category ("שליחה לבן משפחה"). */
+function SendSheet({ what, onSend, onClose }: { what: string; onSend: (to: string[]) => void; onClose: () => void }) {
+  const { me, members } = useFamily();
+  const others = members.filter((m) => m.id !== me.id);
+  // With one other person in the family, they are already picked.
+  const [to, setTo] = useState<string[]>(others.length === 1 ? [others[0].id] : []);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <form className="sheet" role="dialog" aria-label="שליחה לבן משפחה" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (to.length) onSend(to); }}>
+        <h2>שליחת ה{what} לבן משפחה</h2>
+        <p className="muted">ההתראה מגיעה לטלפון, ולחיצה עליה פותחת את האפליקציה ישר כאן.</p>
+        <div className="chips" role="group" aria-label="למי לשלוח">
+          {others.map((m) => {
+            const on = to.includes(m.id);
+            return (
+              <button type="button" key={m.id} className={on ? 'chip on' : 'chip'} aria-pressed={on} onClick={() => setTo(on ? to.filter((x) => x !== m.id) : [...to, m.id])}>
+                {m.displayName.split(' ')[0]}
+              </button>
+            );
+          })}
+        </div>
+        <div className="sheet-actions">
+          <button className="primary" disabled={to.length === 0}>שליחה</button>
+          <button type="button" onClick={onClose}>ביטול</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 async function shareLink(title: string, url: string) {
   if (navigator.share) {
     try {
