@@ -1,9 +1,10 @@
 import { completeTag, firstName, splitTags, suggestTags, taggedIds } from '../data/mentions';
+import { isAppLink, openInApp, splitLinks } from '../data/links';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addComment, deleteComment, editComment, shrinkPhoto, type Comment, type TargetType } from '../data/comments';
 import { useFamily } from './FamilyContext';
 import { Icon } from './Icon';
-import { AtSign, Bell, CircleHelp, MessageCircle, Pencil, Trash2 } from 'lucide-react';
+import { AtSign, Bell, CircleHelp, Link2, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { InlineIcon, leadIcon } from './ChatIcons';
 import type { ReactNode } from 'react';
 
@@ -181,7 +182,7 @@ export function CommentBubble({ c, onPhoto }: { c: Comment; onPhoto: (src: strin
           <p>
             {lead && <InlineIcon icon={lead.Icon} />}
             {splitTags(lead ? lead.rest : c.text, members.map(firstName)).map((part, i) =>
-              part.tag ? <strong key={i} className="tag">{part.text}</strong> : part.text,
+              part.tag ? <strong key={i} className="tag">{part.text}</strong> : <LinkedText key={i} text={part.text} />,
             )}
           </p>
         )
@@ -190,6 +191,29 @@ export function CommentBubble({ c, onPhoto }: { c: Comment; onPhoto: (src: strin
         <span className="notified"><InlineIcon icon={Bell} size={14} /> {c.notify.map((u) => members.find((m) => m.id === u)?.displayName.split(' ')[0]).filter(Boolean).join(', ')}</span>
       )}
     </div>
+  );
+}
+
+/** Text with its web addresses tappable; a link to the app itself opens inside it. */
+function LinkedText({ text }: { text: string }) {
+  return (
+    <>
+      {splitLinks(text).map((r, i) =>
+        !r.href ? (
+          r.text
+        ) : isAppLink(r.href, location.origin) ? (
+          // The long address says nothing to people: a short label instead.
+          <a key={i} className="msg-link app-link" href={r.href} onClick={(e) => { e.preventDefault(); openInApp(r.href!); }}>
+            <InlineIcon icon={Link2} size={15} />
+            פתיחה באפליקציה
+          </a>
+        ) : (
+          <a key={i} className="msg-link" dir="ltr" href={r.href} target="_blank" rel="noopener noreferrer">
+            {r.text}
+          </a>
+        ),
+      )}
+    </>
   );
 }
 

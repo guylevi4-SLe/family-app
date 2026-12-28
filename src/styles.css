@@ -1394,3 +1394,4 @@ body.kb-open .quick-note-body { min-height: 40dvh; }
 .trip-cal .muted { font-size: 0.9rem; }
 .share-cat { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .share-note { margin: 0; overflow-wrap: anywhere; }
+.msg-link { color: inherit; text-decoration: underline; overflow-wrap: anywhere; unicode-bidi: isolate; }

@@ -130,9 +130,13 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
         setDeepLink(readDeepLink(e.data.url));
       }
     };
+    // A link to the app tapped inside the app (e.g. in the chat) opens in place.
+    const onAppLink = (e: Event) => setDeepLink(readDeepLink((e as CustomEvent<string>).detail));
+    window.addEventListener('open-app-link', onAppLink);
     document.addEventListener('visibilitychange', onVisible);
     navigator.serviceWorker?.addEventListener('message', onMessage);
     return () => {
+      window.removeEventListener('open-app-link', onAppLink);
       document.removeEventListener('visibilitychange', onVisible);
       navigator.serviceWorker?.removeEventListener('message', onMessage);
     };

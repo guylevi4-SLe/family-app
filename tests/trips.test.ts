@@ -152,3 +152,20 @@ describe('a link to a trip category', () => {
     expect(readTripLink('https://app.example/?open=trip&trip=t1&cat=<x>')).toEqual({ trip: 't1', cat: null });
   });
 });
+
+import { isAppLink, splitLinks } from '../src/data/links';
+
+describe('links in a chat message', () => {
+  it('finds addresses and leaves the sentence around them', () => {
+    expect(splitLinks('הכרטיסים כאן: https://a.web.app/?open=trip&trip=t1&cat=flights.')).toEqual([
+      { text: 'הכרטיסים כאן: ' },
+      { text: 'https://a.web.app/?open=trip&trip=t1&cat=flights', href: 'https://a.web.app/?open=trip&trip=t1&cat=flights' },
+      { text: '.' },
+    ]);
+    expect(splitLinks('בלי קישור')).toEqual([{ text: 'בלי קישור' }]);
+  });
+  it('knows a link to the app itself', () => {
+    expect(isAppLink('https://a.web.app/?open=trip', 'https://a.web.app')).toBe(true);
+    expect(isAppLink('https://evil.example/?open=trip', 'https://a.web.app')).toBe(false);
+  });
+});
