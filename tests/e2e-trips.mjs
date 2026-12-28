@@ -307,6 +307,19 @@ async function main() {
     const sharedLink = await dad.page.evaluate(() => window.__shared);
     assert.match(sharedLink.url, /\/\?open=trip&trip=[\w-]+&cat=flights$/, 'the link names the trip and its flights');
     assert.match(sharedLink.title, /טיסות · יוון/);
+    // "שליחה לבן משפחה": the only other member is already picked; the request is accepted (no error banner).
+    await dad.page.getByRole('button', { name: 'שליחה לבן משפחה' }).click();
+    const sendSheet = dad.page.getByRole('dialog', { name: 'שליחה לבן משפחה' });
+    await sendSheet.getByRole('heading', { name: 'שליחת הטיסות לבן משפחה' }).waitFor();
+    assert.equal(await sendSheet.getByRole('button', { name: 'kid', pressed: true }).count(), 1, 'the daughter is picked');
+    if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/trip-send.png` });
+    await sendSheet.getByRole('button', { name: 'שליחה', exact: true }).click();
+    await dad.page.getByRole('status').filter({ hasText: 'נשלחה התראה לkid' }).waitFor();
+    if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/trip-sent.png` });
+    await waitSynced(dad);
+    await dad.page.waitForTimeout(1000);
+    assert.equal(await dad.page.locator('.error-banner').count(), 0, 'the send request was accepted');
+    ok('"שליחה לבן משפחה" picks the family member and asks for the notification');
     await openGroup(dad, 'טיסות פנים');
     await dad.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).click();
     const passSheet = dad.page.getByRole('dialog', { name: 'כרטיס עלייה' });
