@@ -14,7 +14,7 @@ import { ListsView } from './ListsView';
 import { BirthdaysSheet } from './BirthdaysSheet';
 import { TripPrefetch, TripsView } from './TripsView';
 import { daysUntil } from '../data/birthdays';
-import { splitTrips } from '../data/trips';
+import { readTripLink, splitTrips } from '../data/trips';
 import { ErrorBoundary } from './ErrorBoundary';
 import { defaultScheduleUid } from '../data/schedules';
 import { Icon, type IconName } from './Icon';
@@ -87,6 +87,7 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
   // A trip under way, or starting within a week, is kept on this phone for use without a connection.
   const soonTrips = useMemo(() => splitTrips(trips ?? []).ahead.filter((t) => daysUntil(t.startDate) <= 7), [trips]);
   const [tripId, setTripId] = useState<string | null>(null);
+  const [tripCat, setTripCat] = useState<string | null>(null);
   // undefined: closed; null: the whole book; an id: that birthday.
   const [birthdayOpen, setBirthdayOpen] = useState<string | null | undefined>(undefined);
   const [birthdayNew, setBirthdayNew] = useState<{ day: number; month: number } | undefined>(undefined);
@@ -102,7 +103,7 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
   const [tasksOpen, setTasksOpen] = useState(firstScreen === 'tasks');
   const go = (s: Screen) => {
     setTasksOpen(s === 'tasks');
-    if (s === 'trips') setTripId(null);
+    if (s === 'trips') (setTripId(null), setTripCat(null));
     if (s === 'list' || s === 'shop') setShopPage(s === 'shop' ? 'menu' : 'list');
     setView(viewOf(s));
   };
@@ -141,6 +142,15 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
     if (deepLink === 'chat') {
       setThread(null);
       setView('chat');
+      setDeepLink(null);
+      history.replaceState(null, '', '/');
+      return;
+    }
+    if ('trip' in deepLink) {
+      setThread(null);
+      go('trips');
+      setTripId(deepLink.trip);
+      setTripCat(deepLink.cat);
       setDeepLink(null);
       history.replaceState(null, '', '/');
       return;
@@ -299,7 +309,7 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
             <CalendarView events={events} tasks={tasks} birthdays={birthdays} trips={trips} openTrip={(id) => { go('trips'); setTripId(id); }} openBirthdays={(id, newOn) => { setBirthdayNew(newOn); setBirthdayOpen(id); }} tasksOpen={tasksOpen} setTasksOpen={setTasksOpen} openSchedule={() => setScheduleFor(defaultScheduleUid(schedules, (members ?? []).map((m) => m.id), me.id))} />
           </main>
         )}
-        {view === 'trips' && <TripsView trips={trips} docs={tripDocs} links={tripLinks} packLists={packLists} entries={listEntries} openId={tripId} setOpenId={setTripId} />}
+        {view === 'trips' && <TripsView trips={trips} docs={tripDocs} links={tripLinks} packLists={packLists} entries={listEntries} openId={tripId} setOpenId={(id) => { setTripId(id); setTripCat(null); }} openCat={tripCat} />}
         {view === 'lists' && <ListsView lists={generalLists} entries={listEntries} openId={listId} setOpenId={setListId} folder={noteFolder} setFolder={setNoteFolder} />}
         {view === 'chat' && <ChatView comments={comments} hasOlder={(comments?.length ?? 0) >= chatSize} showOlder={() => setChatSize((n) => n + CHAT_PAGE)} items={items} tasks={tasks} events={events} lists={generalLists} listEntries={listEntries} go={go} openList={(id) => { setListId(id); setView('lists'); }} />}
         </ErrorBoundary>
@@ -380,11 +390,13 @@ function SyncBadge({ online, pending }: { online: boolean; pending: number }) {
   );
 }
 
-type DeepLink = { type: Exclude<TargetType, 'chat'>; id: string } | 'chat';
+type DeepLink = { type: Exclude<TargetType, 'chat'>; id: string } | 'chat' | { trip: string; cat: string | null };
 
 function readDeepLink(href: string): DeepLink | null {
   const q = new URL(href, location.origin).searchParams;
   if (q.get('open') === 'chat') return 'chat';
+  // A shared link to a trip's category (e.g. all its flights).
+  if (q.get('open') === 'trip') return readTripLink(new URL(href, location.origin).href);
   const type = q.get('type');
   const id = q.get('id');
   if (q.get('open') !== 'comments' || !id || !['item', 'task', 'event'].includes(type ?? '')) return null;

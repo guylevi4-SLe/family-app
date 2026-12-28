@@ -136,3 +136,19 @@ describe('a trip in my own calendar', () => {
     expect(decodeURIComponent(googleCalendarLink(tripAsEvent(trip), false))).toContain('dates=20270110/20270115');
   });
 });
+
+import { readTripLink, tripCategoryLink } from '../src/data/trips';
+
+describe('a link to a trip category', () => {
+  it('names the trip and the category, and reads back', () => {
+    const url = tripCategoryLink('https://app.example', 'abc_123', 'flights');
+    expect(url).toBe('https://app.example/?open=trip&trip=abc_123&cat=flights');
+    expect(readTripLink(url)).toEqual({ trip: 'abc_123', cat: 'flights' });
+  });
+  it('ignores anything else', () => {
+    expect(readTripLink('https://app.example/?open=chat')).toBeNull();
+    expect(readTripLink('https://app.example/?open=trip')).toBeNull();
+    expect(readTripLink('https://app.example/?open=trip&trip=a/b')).toBeNull();
+    expect(readTripLink('https://app.example/?open=trip&trip=t1&cat=<x>')).toEqual({ trip: 't1', cat: null });
+  });
+});

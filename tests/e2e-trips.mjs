@@ -295,6 +295,39 @@ async function main() {
     await backToTrip(dad);
     ok('the album link opens Google Photos, on both phones');
 
+    step('Sharing: the boarding pass file itself, and a link to all the flights');
+    const fakeShare = (p) => p.page.evaluate(() => {
+      window.__shared = null;
+      navigator.canShare = () => true;
+      navigator.share = async (d) => { window.__shared = { url: d.url, title: d.title, file: d.files?.[0] && { name: d.files[0].name, type: d.files[0].type, size: d.files[0].size } }; };
+    });
+    await fakeShare(dad);
+    await openCat(dad, 'טיסות');
+    await dad.page.getByRole('button', { name: 'שיתוף קישור לטיסות' }).click();
+    const sharedLink = await dad.page.evaluate(() => window.__shared);
+    assert.match(sharedLink.url, /\/\?open=trip&trip=[\w-]+&cat=flights$/, 'the link names the trip and its flights');
+    assert.match(sharedLink.title, /טיסות · יוון/);
+    await openGroup(dad, 'טיסות פנים');
+    await dad.page.locator('.trip-doc', { hasText: 'כרטיס עלייה' }).click();
+    const passSheet = dad.page.getByRole('dialog', { name: 'כרטיס עלייה' });
+    await passSheet.getByRole('button', { name: /שליחת הקובץ/ }).click();
+    await dad.page.waitForFunction(() => window.__shared?.file);
+    const sharedFile = await dad.page.evaluate(() => window.__shared.file);
+    assert.equal(sharedFile.type, 'application/pdf');
+    assert.ok(sharedFile.name.endsWith('.pdf') && sharedFile.size > 0, 'the PDF itself goes to the share sheet');
+    await passSheet.getByRole('button', { name: 'סגירה' }).click();
+    await backToTrip(dad);
+    // The daughter taps the link: the app opens on that trip's flights.
+    await kid.page.goto(sharedLink.url);
+    await kid.page.locator('.cat-head', { hasText: 'טיסות' }).waitFor({ timeout: 20000 });
+    await kid.page.locator('.cat-tile', { hasText: 'טיסות פנים' }).waitFor();
+    assert.equal(new URL(kid.page.url()).search, '', 'the address is cleaned after opening');
+    await shot(kid, 'shared-flights-link');
+    await backToTrip(kid);
+    await kid.page.getByRole('button', { name: '→ כל הטיולים' }).click();
+    await home(kid);
+    ok('the file goes out as is, and the link opens the flights on the other phone');
+
     step('Suitcase lists: each starts from the ready list, and all show together');
     await dad.page.locator('.cat-tile', { hasText: 'במזוודה' }).click();
     const newPack = async (name) => {

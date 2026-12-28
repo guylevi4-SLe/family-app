@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { CloudOff, FileText, Link2, Pencil, Plane } from 'lucide-react';
+import { CloudOff, FileText, Link2, Pencil, Plane, Share2 } from 'lucide-react';
 import { TripIcon } from './tripIcons';
-import { addTrip, deleteTrip, splitTrips, tripAsEvent, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
+import { addTrip, deleteTrip, splitTrips, tripAsEvent, tripCategoryLink, tripDates, tripWhen, updateTrip, validTrip, type Trip, type TripFields } from '../data/trips';
 import { downloadIcs, googleCalendarLink } from '../data/events';
 import {
   ACCEPT,
@@ -14,6 +14,7 @@ import {
   deleteTripDoc,
   deleteTripDocs,
   fileFromDevice,
+  fileToShare,
   fileType,
   keepTripOnDevice,
   kindLabel,
@@ -37,7 +38,7 @@ import { setEntryDone, type FamilyList, type ListEntry } from '../data/lists';
 import { PACK_COLORS, createPackingList, deleteTripLists, inListOrder, nextPackColor, packColors, packedLabel } from '../data/packing';
 
 /** The family's trips abroad: those ahead first, a trip opens on its own page. */
-export function TripsView({ trips, docs, links, packLists, entries, openId, setOpenId }: { trips: Trip[] | undefined; docs: TripDoc[] | undefined; links: TripLink[] | undefined; packLists: FamilyList[] | undefined; entries: ListEntry[] | undefined; openId: string | null; setOpenId: (id: string | null) => void }) {
+export function TripsView({ trips, docs, links, packLists, entries, openId, setOpenId, openCat = null }: { trips: Trip[] | undefined; docs: TripDoc[] | undefined; links: TripLink[] | undefined; packLists: FamilyList[] | undefined; entries: ListEntry[] | undefined; openId: string | null; setOpenId: (id: string | null) => void; /** A shared link's category, opened with the trip. */ openCat?: string | null }) {
   const [editing, setEditing] = useState<Trip | 'new' | null>(null);
   const [showPast, setShowPast] = useState(false);
   const open = openId ? trips?.find((t) => t.id === openId) : undefined;
@@ -46,7 +47,7 @@ export function TripsView({ trips, docs, links, packLists, entries, openId, setO
   return (
     <main className="list-page trips-page">
       {open ? (
-        <TripPage key={open.id} trip={open} docs={(docs ?? []).filter((d) => d.tripId === open.id)} links={(links ?? []).filter((l) => l.tripId === open.id)} packLists={(packLists ?? []).filter((l) => l.tripId === open.id)} entries={entries ?? []} onBack={() => setOpenId(null)} onEdit={() => setEditing(open)} />
+        <TripPage key={`${open.id}:${openCat ?? ''}`} trip={open} startCat={TRIP_CATEGORIES.some((c) => c.id === openCat) ? (openCat as TripCategory) : null} docs={(docs ?? []).filter((d) => d.tripId === open.id)} links={(links ?? []).filter((l) => l.tripId === open.id)} packLists={(packLists ?? []).filter((l) => l.tripId === open.id)} entries={entries ?? []} onBack={() => setOpenId(null)} onEdit={() => setEditing(open)} />
       ) : (
         <>
           <button className="primary" onClick={() => setEditing('new')}>
@@ -111,7 +112,7 @@ function TripRow({ trip, onOpen }: { trip: Trip; onOpen: () => void }) {
   );
 }
 
-function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { trip: Trip; docs: TripDoc[]; links: TripLink[]; packLists: FamilyList[]; entries: ListEntry[]; onBack: () => void; onEdit: () => void }) {
+function TripPage({ trip, startCat = null, docs, links, packLists, entries, onBack, onEdit }: { trip: Trip; startCat?: TripCategory | null; docs: TripDoc[]; links: TripLink[]; packLists: FamilyList[]; entries: ListEntry[]; onBack: () => void; onEdit: () => void }) {
   const { familyId } = useFamily();
   const online = useOnline();
   const pages = useTripPages(familyId, trip.id);
@@ -120,7 +121,8 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
   const [openDoc, setOpenDoc] = useState<string | null>(null);
   const [editLink, setEditLink] = useState<string | null>(null);
   // The trip opens on a grid of categories; a tap opens that category with its documents.
-  const [cat, setCat] = useState<TripCategory | null>(null);
+  const [cat, setCat] = useState<TripCategory | null>(startCat);
+  const [shareNote, setShareNote] = useState('');
   const catInfo = TRIP_CATEGORIES.find((c) => c.id === cat);
   const groupsFor = (c: TripCategory) => groupsIn([...docs, ...links], c);
   // A category's (or a group's) documents and links, in one list.
@@ -278,6 +280,17 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
           <button className="primary" onClick={() => setAdding(true)}>
             {cat === 'photos' ? '+ קישור לאלבום' : '+ הוספת מסמך'}
           </button>
+          <button
+            className="share-cat"
+            onClick={async () => {
+              const url = tripCategoryLink(location.origin, trip.id, cat);
+              setShareNote(await shareLink(`${catInfo?.label ?? ''} · ${trip.title}`, url));
+            }}
+          >
+            <InlineIcon icon={Share2} size={18} />
+            שיתוף קישור ל{catInfo?.label ?? 'קטגוריה'}
+          </button>
+          {shareNote && <p className="muted share-note" role="status">{shareNote}</p>}
           {(grp !== null ? itemsOf(cat, grp).length : count(cat)) === 0 && (
             <p className="empty">
               {cat === 'photos'
@@ -318,6 +331,24 @@ function TripPage({ trip, docs, links, packLists, entries, onBack, onEdit }: { t
       {shown && <DocSheet doc={shown} groupsFor={groupsFor} pages={(pages ?? []).filter((p) => p.docId === shown.id).sort((a, b) => a.n - b.n)} url={urls.get(shown.id)} online={online} onClose={() => setOpenDoc(null)} />}
     </section>
   );
+}
+
+/** Opens the phone's share sheet with a link, or copies it where there is none. Returns what to tell the person. */
+async function shareLink(title: string, url: string) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text: `${title}\n(נפתח באפליקציה למי שבמשפחה)`, url });
+      return '';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return '';
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    return 'הקישור הועתק. אפשר להדביק אותו בוואטסאפ או בצ׳אט. הוא נפתח רק למי שבמשפחה.';
+  } catch {
+    return url;
+  }
 }
 
 function DocThumb({ doc, page }: { doc: TripDoc; page?: QuickPage }) {
@@ -519,6 +550,34 @@ function DocSheet({ doc, groupsFor, pages, url, online, onClose }: { doc: TripDo
   const [category, setCategory] = useState<TripCategory>(doc.category);
   const [group, setGroup] = useState(doc.group ?? '');
   const [note, setNote] = useState('');
+  // Ready before the tap: phones only open the share sheet straight from a tap.
+  const [file, setFile] = useState<File | null>(null);
+  useEffect(() => {
+    let live = true;
+    fileToShare(doc).then((f) => live && setFile(f));
+    return () => {
+      live = false;
+    };
+  }, [doc.id, doc.path, online]);
+  const shareFile = async () => {
+    setNote('');
+    if (!file) return setNote(online ? 'רגע, הקובץ עוד נטען…' : 'הקובץ לא שמור בטלפון הזה. צריך קליטה כדי לשלוח אותו.');
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: doc.title });
+      } catch {
+        /* closed without sending */
+      }
+      return;
+    }
+    // No share sheet (most computers): save the file, to send from there.
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = doc.fileName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    setNote('הקובץ נשמר במכשיר, ואפשר לשלוח אותו משם.');
+  };
 
   // Without a connection the original comes from this phone's copy.
   const openSaved = async () => {
@@ -553,6 +612,10 @@ function DocSheet({ doc, groupsFor, pages, url, online, onClose }: { doc: TripDo
             פתיחת הקובץ המקורי
           </button>
         )}
+        <button className="share-cat" onClick={shareFile}>
+          <InlineIcon icon={Share2} size={18} />
+          שליחת הקובץ (וואטסאפ, מייל…)
+        </button>
         {note && <p className="muted">{note}</p>}
         {pages.length > 0 ? (
           <div className="doc-pages">
