@@ -536,6 +536,12 @@ async function main() {
     await kid.page.locator('.trip-day-row').waitFor({ state: 'detached', timeout: 15000 });
     ok('deleted on both phones, documents and copies too');
     console.log('\nALL TRIP CHECKS PASSED');
+  } catch (e) {
+    // A picture of each phone at the moment it failed, for CI to keep.
+    const dir = process.env.FAIL_SHOTS_DIR || process.env.SCREENSHOT_DIR;
+    const pages = browser.contexts().flatMap((c) => c.pages());
+    if (dir) for (const [i, pg] of pages.entries()) await pg.screenshot({ path: `${dir}/failed-${i}.png` }).catch(() => {});
+    throw e;
   } finally {
     await browser.close();
   }
