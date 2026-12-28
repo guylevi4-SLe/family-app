@@ -746,7 +746,11 @@ async function main() {
         tall.style.height = '600px';
         e.append(tall);
       });
-      await p.waitForTimeout(300);
+      // On a slow machine the chat takes a little longer to follow it.
+      await p.waitForFunction((top) => {
+        const last = [...document.querySelectorAll('.comment')].find((e) => e.textContent.includes('הודעה מספר 55'));
+        return last.getBoundingClientRect().bottom <= top + 1;
+      }, composeTop, { timeout: 3000 }).catch(() => {});
       const lastAfter = await p.locator('.comment', { hasText: 'הודעה מספר 55' }).evaluate((e) => e.getBoundingClientRect().bottom);
       assert.ok(lastAfter <= composeTop + 1, `a late photo keeps the newest message in view (${lastAfter} vs ${composeTop})`);
       await p.locator('.comment', { hasText: 'הודעה מספר 54' }).evaluate((e) => e.lastChild.remove());
