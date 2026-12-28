@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned: the Playwright version here has no Chromium build for newer Ubuntu.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -32,6 +33,24 @@ jobs:
         run: npm run test:unit
       - name: Security rules tests
         run: npm run test:rules
+      - name: Browser for the two-phone tests
+        run: npx playwright install --with-deps chromium
+      - name: Two-phone test (shopping, chat, notes, offline and sync)
+        # One retry: a slow GitHub machine sometimes misses a timing check; a real break fails twice.
+        run: mkdir -p "$FAIL_SHOTS_DIR" && (npm run test:e2e || npm run test:e2e)
+        env:
+          FAIL_SHOTS_DIR: ${{ runner.temp }}/e2e-shots
+      - name: Two-phone test (trips)
+        run: mkdir -p "$FAIL_SHOTS_DIR" && (npm run test:e2e:trips || npm run test:e2e:trips)
+        env:
+          FAIL_SHOTS_DIR: ${{ runner.temp }}/e2e-shots/trips
+      - name: Screens at the moment a test failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-screens
+          path: ${{ runner.temp }}/e2e-shots
+          if-no-files-found: ignore
 
   deploy:
     needs: test

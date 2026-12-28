@@ -98,7 +98,8 @@ export function Home({ familyId, me, startScreen }: { familyId: string; me: Memb
   const firstScreen: Screen = readCachedStart() ?? (isScreen(startScreen) ? startScreen : 'home');
   const [view, setView] = useState<View>(viewOf(firstScreen));
   // Shopping opens on its four squares; the home square's "לרשימה", and things that point at an item, open the list itself.
-  const [shopPage, setShopPage] = useState<ShopPage>('menu');
+  // A start screen of "רשימת הקניות" opens the list itself, as the setting says.
+  const [shopPage, setShopPage] = useState<ShopPage>(firstScreen === 'list' ? 'list' : 'menu');
   // The calendar always opens on the calendar; "tasks" (the home square, a task's notification) opens it with the tasks window on top.
   const [tasksOpen, setTasksOpen] = useState(firstScreen === 'tasks');
   const go = (s: Screen) => {

@@ -390,6 +390,8 @@ async function main() {
     await shot(dad, 'pack-color');
     await dad.page.getByRole('dialog', { name: 'צבע המזוודה' }).getByRole('button', { name: 'סגול' }).click();
     await dad.page.getByRole('button', { name: '→ במזוודה' }).click();
+    // The new color lands a moment after the tap (on a slow machine, after the list shows).
+    for (let i = 0; i < 50 && (await colorOf('המזוודה של רומי')) !== 'rgb(142, 36, 170)'; i++) await dad.page.waitForTimeout(100);
     assert.equal(await colorOf('המזוודה של רומי'), 'rgb(142, 36, 170)', 'Romi\'s suitcase is now purple');
     const romiPic = await dad.page.locator('.trip-doc', { hasText: 'המזוודה של רומי' }).locator('.pack-thumb svg').evaluate((el) => getComputedStyle(el).color);
     assert.equal(romiPic, 'rgb(142, 36, 170)', 'the suitcase itself is drawn in purple');
@@ -536,6 +538,12 @@ async function main() {
     await kid.page.locator('.trip-day-row').waitFor({ state: 'detached', timeout: 15000 });
     ok('deleted on both phones, documents and copies too');
     console.log('\nALL TRIP CHECKS PASSED');
+  } catch (e) {
+    // A picture of each phone at the moment it failed, for CI to keep.
+    const dir = process.env.FAIL_SHOTS_DIR || process.env.SCREENSHOT_DIR;
+    const pages = browser.contexts().flatMap((c) => c.pages());
+    if (dir) for (const [i, pg] of pages.entries()) await pg.screenshot({ path: `${dir}/failed-${i}.png` }).catch(() => {});
+    throw e;
   } finally {
     await browser.close();
   }

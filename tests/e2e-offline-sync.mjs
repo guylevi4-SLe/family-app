@@ -69,6 +69,13 @@ async function openSection(page, name) {
 }
 const row = (p, name) => p.page.locator('.row:not(.staple-row)', { has: p.page.locator('.name', { hasText: new RegExp(`^${name}$`) }) });
 
+// Shopping opens on four squares; this goes back to them (if inside one) and opens the named one.
+async function goShop(p, label) {
+  const back = p.page.locator('.dept-back', { hasText: '→ קניות' });
+  if (await back.first().isVisible().catch(() => false)) await back.first().click();
+  await p.page.locator('.shop-menu button', { hasText: label }).first().click();
+}
+
 async function add(p, text) {
   const box = p.page.getByLabel('הוספת מוצרים');
   await box.fill(text);
@@ -107,7 +114,7 @@ async function main() {
     await dad.page.evaluate(() => {
       window.open = (url) => { window.__shared = String(url); return null; };
     });
-    await dad.page.getByRole('button', { name: 'שליחת הרשימה לוואטסאפ' }).click();
+    await dad.page.getByRole('button', { name: 'שליחה בוואטסאפ' }).click();
     const sharedUrl = await dad.page.evaluate(() => window.__shared ?? '');
     const shared = new URL(sharedUrl).searchParams.get('text') ?? '';
     assert.match(shared, /\*לחם ומאפים\*\n• לחם \(2 יח׳\)/);
@@ -121,7 +128,7 @@ async function main() {
     assert.equal(await row(dad, 'לחם').locator('.check-area').getAttribute('aria-pressed'), 'false', 'tapping the quantity does not tick the item');
     await qtySheet.getByRole('button', { name: 'דחוף', exact: true }).click();
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/urgency-sheet.png` });
-    await qtySheet.getByRole('button', { name: 'שמירה' }).click();
+    await qtySheet.getByRole('button', { name: 'שמירה', exact: true }).click();
     await qtySheet.waitFor({ state: 'detached' });
     await row(dad, 'לחם').locator('.urgency.high', { hasText: 'דחוף' }).waitFor({ timeout: 10000 });
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/urgency-row.png` });
@@ -135,7 +142,7 @@ async function main() {
     assert.equal(await dad.page.getByLabel('מחיר ששולם').count(), 0, 'ticking does not ask for a price');
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/bought-toast.png` });
     assert.equal(await dad.page.getByRole('button', { name: 'רישום מחירים' }).count(), 0, 'prices hide while "bought" is closed');
-    await dad.page.getByRole('button', { name: /נקנו בשבוע האחרון/ }).click();
+    await goShop(dad, 'נקנו בשבוע האחרון');
     await dad.page.getByRole('button', { name: 'רישום מחירים' }).click();
     const paidSheet = dad.page.getByRole('dialog', { name: 'מחירים מהקנייה' });
     await paidSheet.getByLabel('חנות').fill('רמי לוי');
@@ -143,6 +150,7 @@ async function main() {
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/price-after.png` });
     await paidSheet.getByRole('button', { name: 'שמירה (1)' }).click();
     await paidSheet.waitFor({ state: 'detached' });
+    await goShop(dad, 'רשימת הקניות');
     await add(dad, "קוטג'");
     await row(dad, "קוטג'").waitFor();
     assert.equal(await row(dad, "קוטג'").locator('.price-tag').count(), 0, 'no price is guessed for a different name');
@@ -172,7 +180,7 @@ async function main() {
     // A tag, a quantity and a price together stay on screen: they wrap under the name instead of being cut off.
     await kindSheet.getByLabel('כמות', { exact: true }).fill('2 ק"ג');
     await kindSheet.getByRole('button', { name: 'לא דחוף' }).click();
-    await kindSheet.getByRole('button', { name: 'שמירה' }).click();
+    await kindSheet.getByRole('button', { name: 'שמירה', exact: true }).click();
     await kindSheet.waitFor({ state: 'detached' });
     const full = row(dad, "קוטג' 3%");
     await full.locator('.urgency.low').waitFor();
@@ -252,13 +260,13 @@ async function main() {
     step('Meanwhile Dad (online) edits; both edit the same products offline');
     await row(dad, 'לחם').getByRole('button', { name: /עריכת/ }).click();
     await dad.page.getByRole('dialog').getByLabel('כמות').fill('3');
-    await dad.page.getByRole('button', { name: 'שמירה' }).click();
+    await dad.page.getByRole('button', { name: 'שמירה', exact: true }).click();
     // Dad deletes "עגבניות" while the daughter (offline) renames its quantity.
     await row(dad, 'עגבניות').getByRole('button', { name: /עריכת/ }).click();
     await dad.page.getByRole('button', { name: 'מחיקה' }).click();
     await row(kid, 'עגבניות').getByRole('button', { name: /עריכת/ }).click();
     await kid.page.getByRole('dialog').getByLabel('כמות').fill('1 ק"ג');
-    await kid.page.getByRole('button', { name: 'שמירה' }).click();
+    await kid.page.getByRole('button', { name: 'שמירה', exact: true }).click();
     // Both add "ביצים".
     await add(dad, 'ביצים');
     await add(kid, 'ביצים 12');
@@ -280,8 +288,7 @@ async function main() {
     assert.equal(await row(dad, 'ביצים').count(), 1);
     ok('"ביצים" added on both phones became one item');
     // Bought opens on a tap (it starts closed; it was opened above for prices).
-    const boughtToggle = dad.page.getByRole('button', { name: /נקנו בשבוע האחרון/ });
-    if ((await boughtToggle.getAttribute('aria-expanded')) !== 'true') await boughtToggle.click();
+    await goShop(dad, 'נקנו בשבוע האחרון');
     await row(dad, 'חלב').waitFor();
     ok('"חלב" checked offline arrived as bought');
     // Clearing what was bought asks first; "ביטול" leaves it all in place.
@@ -293,55 +300,46 @@ async function main() {
     await dad.page.waitForTimeout(500);
     assert.equal(await dad.page.locator('.bought .name').count(), boughtBefore, 'nothing was cleared');
     ok('"ניקוי" of bought items asks first');
+    await goShop(dad, 'רשימת הקניות');
     assert.equal(await row(dad, 'עגבניות').count(), 0);
     assert.equal(await row(kid, 'עגבניות').count(), 0);
     ok('delete beat a concurrent edit; "עגבניות" is off the list on both phones');
 
-    step('"רשימת הקבועים": chosen by hand, added to the list in one tap, also offline');
-    const staples = (p) => p.page.locator('.staples');
-    const openStaples = async (p) => {
-      const t = p.page.getByRole('button', { name: /^רשימת הקבועים/ });
-      if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
+    step('"הקבועים שלנו": typed in by department, added to the list in one tap, also offline');
+    const staples = (p) => p.page.locator('.staples-sheet');
+    const openStapleDept = async (p) => {
+      await goShop(p, 'הקבועים שלנו');
+      await staples(p).locator('.dept-tile').first().click();
     };
-    await openStaples(dad);
-    await dad.page.getByRole('button', { name: 'בחירה ממה שקניתם' }).click();
-    const picker = dad.page.getByRole('dialog', { name: 'בחירה ממה שקניתם' });
-    await picker.getByRole('checkbox', { name: /^עגבניות / }).check();
-    await picker.getByRole('checkbox', { name: /^חלב / }).check();
-    await picker.getByRole('button', { name: /^הוספה/ }).click();
+    await goShop(dad, 'הקבועים שלנו');
     await staples(dad).getByLabel('מוצר חדש לרשימת הקבועים').fill('2 זירו');
     await staples(dad).getByRole('button', { name: 'הוספה' }).click();
+    await staples(dad).locator('.dept-tile').first().click();
     await staples(dad).getByRole('button', { name: 'הוספת זירו לרשימה' }).waitFor();
-    assert.equal(await row(dad, 'זירו').count(), 0, 'a new staple is not put on the list');
+    await staples(dad).getByLabel('מוצר חדש לרשימת הקבועים').fill('קולה');
+    await staples(dad).getByRole('button', { name: 'הוספה' }).click();
+    await staples(dad).getByRole('button', { name: 'הוספת קולה לרשימה' }).waitFor();
     assert.equal(await staples(dad).getByRole('button', { name: 'הוספת זירו לרשימה' }).locator('.qty').textContent(), '2 יח׳');
-    ok('picked "עגבניות" and "חלב" from what was bought, and typed "2 זירו"; none of them went on the list');
-    if (process.env.SCREENSHOT_DIR) {
-      await dad.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/staples.png` });
-    }
-    await openStaples(kid);
-    await staples(kid).getByRole('button', { name: 'הוספת עגבניות לרשימה' }).waitFor({ timeout: 10000 });
+    if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/staples.png` });
+    await staples(dad).getByRole('button', { name: 'סגירה' }).click();
+    await goShop(dad, 'רשימת הקניות');
+    assert.equal(await row(dad, 'זירו').count(), 0, 'a new staple is not put on the list');
+    ok('typed "2 זירו" and "קולה" into the staples; neither went on the list');
+    await openStapleDept(kid);
+    await staples(kid).getByRole('button', { name: 'הוספת זירו לרשימה' }).waitFor({ timeout: 10000 });
     await kid.context.setOffline(true);
-    await staples(kid).getByRole('button', { name: 'הוספת עגבניות לרשימה' }).click();
     await staples(kid).getByRole('button', { name: 'הוספת זירו לרשימה' }).click();
-    await row(kid, 'עגבניות').waitFor();
+    await staples(kid).getByRole('button', { name: 'הוספת קולה לרשימה' }).click();
+    await staples(kid).getByRole('button', { name: 'הסרת זירו מהרשימה' }).waitFor();
+    await staples(kid).getByRole('button', { name: 'סגירה' }).click();
+    await goShop(kid, 'רשימת הקניות');
+    await row(kid, 'קולה').waitFor();
     assert.equal(await row(kid, 'זירו').locator('.qty').textContent(), '2 יח׳');
-    await staples(kid).getByRole('button', { name: 'עגבניות כבר ברשימה' }).waitFor();
     await kid.context.setOffline(false);
     await waitSynced(kid);
-    await row(dad, 'עגבניות').waitFor({ timeout: 10000 });
+    await row(dad, 'קולה').waitFor({ timeout: 10000 });
     await row(dad, 'זירו').waitFor({ timeout: 10000 });
-    ok('offline, two taps put "עגבניות" and "זירו" (2) on the list; they reached the other phone after reconnecting');
-
-    if (process.env.SCREENSHOT_DIR) {
-      await dad.page.getByRole('button', { name: /^רשימת הקבועים/ }).click();
-      await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/list.png` });
-      await kid.context.setOffline(true);
-      await add(kid, 'קפה, סוכר');
-      await kid.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/offline.png` });
-      await kid.context.setOffline(false);
-      await waitSynced(kid);
-    }
+    ok('offline, two taps put "זירו" (2) and "קולה" on the list; they reached the other phone after reconnecting');
 
     step('Deleting from the list can be undone');
     await row(dad, 'זירו').getByRole('button', { name: /עריכת/ }).click();
@@ -352,19 +350,23 @@ async function main() {
 
     step('Bought more than a week ago leaves the list, even offline');
     await row(dad, 'שמפו').locator('.check-area').click();
-    await kid.page.waitForFunction(() => ![...document.querySelectorAll('.dept:not(.bought):not(.staples) .name')].some((n) => n.textContent === 'שמפו'));
+    await goShop(kid, 'נקנו בשבוע האחרון');
+    await row(kid, 'שמפו').waitFor({ timeout: 10000 });
     await kid.context.setOffline(true);
     await kid.page.clock.setSystemTime(new Date(Date.now() + 8 * 86400000));
-    // Any re-render re-checks the dates; toggling the bought section is one
-    // (unless a re-render already emptied it).
-    await kid.page.evaluate(() => document.querySelector('.bought .section-head button')?.click());
-    await kid.page.waitForFunction(() => ![...document.querySelectorAll('.bought .name')].some((n) => n.textContent === 'שמפו'), null, { timeout: 10000 });
+    // Opening the page again re-checks the dates.
+    await goShop(kid, 'רשימת הקניות');
+    await goShop(kid, 'נקנו בשבוע האחרון');
+    await row(kid, 'שמפו').waitFor({ state: 'detached', timeout: 10000 });
     ok('a week later, offline, "שמפו" left "bought in the last week"');
     await kid.page.clock.setSystemTime(new Date());
     await kid.context.setOffline(false);
     await kid.page.evaluate(() => window.dispatchEvent(new Event('online')));
     await waitSynced(kid);
-    await dad.page.waitForFunction(() => ![...document.querySelectorAll('.bought .name')].some((n) => n.textContent === 'שמפו'), null, { timeout: 10000 });
+    await goShop(kid, 'רשימת הקניות');
+    await goShop(dad, 'נקנו בשבוע האחרון');
+    await row(dad, 'שמפו').waitFor({ state: 'detached', timeout: 10000 });
+    await goShop(dad, 'רשימת הקניות');
     ok('the move reached the other phone after reconnecting');
 
     step('Home screen, tasks, calendar and comments');
@@ -374,9 +376,8 @@ async function main() {
     await kid.page.locator('.greeting', { hasText: 'kid · יום' }).waitFor();
     // Right after the reload the tile can still be waiting for the list.
     const shopTile = kid.page.locator('.tile', { hasText: 'קניות' });
-    await shopTile.locator('.tile-body', { hasText: /\d+ פריטים/ }).waitFor({ timeout: 10000 });
-    const toBuy = Number(await shopTile.locator('.tile-count').innerText());
-    assert.equal(await shopTile.locator('.tile-body').innerText(), `${toBuy} פריטים`);
+    // The square says how many are on the list, on its "לרשימה" button.
+    await shopTile.getByRole('button', { name: /^לרשימה \(\d+\)$/ }).waitFor({ timeout: 10000 });
     assert.equal(await kid.page.locator('.tile-grid .tile').count(), 6, 'six squares');
     ok('start screen "home" shows the six squares under "Levi\'s" and a greeting');
     await planner(dad.page, 'tasks');
@@ -408,7 +409,7 @@ async function main() {
       assert.ok(href.includes('calendar.google.com') && href.includes('dates='), 'Google calendar link for the task');
       let asked = '';
       dad.page.once('dialog', (dlg) => { asked = dlg.message(); });
-      await sheet.getByRole('button', { name: 'שמירה' }).click();
+      await sheet.getByRole('button', { name: 'שמירה', exact: true }).click();
       ok('a dated task can be added to Google or Apple calendar');
       assert.equal(asked, '', 'saving does not ask');
       await dad.page.getByLabel('משימה חדשה').fill('משימה למחיקה');
@@ -466,8 +467,8 @@ async function main() {
     assert.equal(await dad.page.getByLabel('כתיבת הודעה').inputValue(), '@kid ');
     await dad.page.getByLabel('כתיבת הודעה').fill('');
     await dad.page.getByLabel('כתיבת הודעה').pressSequentially('@k');
-    assert.equal(await dad.page.getByLabel('כתיבת הודעה').inputValue(), '@kid ', 'only one name fits "@k": it completes by itself');
-    await dad.page.getByLabel('כתיבת הודעה').pressSequentially('ארוחת ערב ב־7');
+    // Only one name fits "@k": it counts as "@kid" (the text grows when sent).
+    await dad.page.getByLabel('כתיבת הודעה').pressSequentially(' ארוחת ערב ב־7');
     if (process.env.SCREENSHOT_DIR) {
       await dad.page.getByLabel('כתיבת הודעה').fill('ארוחת ערב ב־7 @');
       await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/chat-tag.png` });
@@ -494,7 +495,7 @@ async function main() {
       await bubble.getByRole('button', { name: 'אפשרויות להודעה' }).click();
       await dad.page.getByRole('menuitem', { name: /עריכה/ }).click();
       await dad.page.getByLabel('עריכת ההודעה').fill('ארוחת ערב ב־8');
-      await dad.page.locator('.comment-edit').getByRole('button', { name: 'שמירה' }).click();
+      await dad.page.locator('.comment-edit').getByRole('button', { name: 'שמירה', exact: true }).click();
       await kid.page.locator('.comment', { hasText: 'ארוחת ערב ב־8' }).getByText('נערך').waitFor({ timeout: 15000 });
       await kid.page.locator('.comment', { hasText: 'ארוחת ערב ב־8' }).getByRole('button', { name: 'אפשרויות להודעה' }).click();
       await kid.page.getByRole('menuitem', { name: /שיתוף/ }).waitFor();
@@ -566,25 +567,35 @@ async function main() {
       const p = dad.page;
       const box = p.getByLabel('כתיבת הודעה');
       const notice = p.locator('.command-notice');
+      // Starts afresh: a command kept from before (its label) is taken off first.
       const send = async (text) => {
+        await box.fill('');
+        if (await p.locator('.composer-badge').count()) await box.press('Backspace');
         await box.fill(text);
         await box.press('Enter');
       };
       await box.fill('@');
       if (process.env.SCREENSHOT_DIR) await p.screenshot({ path: `${process.env.SCREENSHOT_DIR}/chat-command-hints.png` });
       await p.getByRole('group', { name: 'פקודות מהירות' }).getByRole('button', { name: /@ק/ }).click();
-      assert.equal(await box.inputValue(), '@קניות: ', 'picking a suggested command fills it in');
+      // A command at the start leaves the text and shows as a label beside it.
+      const badge = p.locator('.composer-badge');
+      await badge.filter({ hasText: 'קניות' }).waitFor();
+      assert.equal(await box.inputValue(), '', 'picking a suggested command shows it as a label');
+      await box.press('Backspace');
+      await badge.filter({ hasText: 'קניות' }).waitFor({ state: 'detached' });
       await box.fill('');
       await box.pressSequentially('@ר');
-      assert.equal(await box.inputValue(), '@רשימה: ', 'typing @ר grows into @רשימה:');
-      for (let i = 0; i < 7; i++) await box.press('Backspace');
-      assert.equal(await box.inputValue(), '@', 'deleting back does not grow it again');
+      await badge.filter({ hasText: 'רשימה' }).waitFor();
+      assert.equal(await box.inputValue(), '', 'typing @ר becomes the "רשימה" label');
+      await box.press('Backspace');
+      await badge.filter({ hasText: 'רשימה' }).waitFor({ state: 'detached' });
       await box.fill('');
-      await box.pressSequentially('@רשימה');
-      assert.equal(await box.inputValue(), '@רשימה: ', 'typing the whole word after it completed does not repeat it');
+      // The rest of the word, then a space, is dropped too ("@רשימה " is just the label).
+      await box.pressSequentially('@רשימה ');
+      await badge.filter({ hasText: 'רשימה' }).waitFor();
+      assert.equal(await box.inputValue(), '', `typing the whole word gives the same label, not repeated (got "${await box.inputValue()}")`);
+      await box.press('Backspace');
       await box.fill('');
-      await box.pressSequentially('@רש');
-      assert.equal(await box.inputValue(), '@רשימה: ', '@רש completes too');
       await send('@ק במבה, 2 חלב');
       await notice.filter({ hasText: 'נוספו 2 מוצרים לקניות' }).waitFor();
       assert.equal(await box.inputValue(), '', 'a command clears the box');
@@ -598,11 +609,14 @@ async function main() {
 
       await send('@י חוג');
       await notice.filter({ hasText: 'חסר יום או תאריך' }).waitFor();
-      assert.equal(await box.inputValue(), '@י חוג', 'a command missing its date stays in the box to fix');
+      assert.equal(await box.inputValue(), 'חוג', 'a command missing its date stays in the box to fix');
+      await p.locator('.composer-badge', { hasText: 'יומן' }).waitFor();
       // A weekday that's neither today nor tomorrow, so the birthday tomorrow stays first on the home screen.
       const days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
       const wd = (new Date().getDay() + 3) % 7;
-      await send(`@י חוג ציור כל ${days[wd === 6 ? 0 : wd]} 17:00`);
+      // The label stays; finishing the text is enough.
+      await box.fill(`חוג ציור כל ${days[wd === 6 ? 0 : wd]} 17:00`);
+      await box.press('Enter');
       await notice.filter({ hasText: /נקבע ביומן: חוג ציור.*17:00 · כל שבוע/ }).waitFor();
       ok('"@י … כל <יום> 17:00" adds a weekly event; a missing date is explained, not sent');
 
@@ -623,6 +637,7 @@ async function main() {
       assert.equal(await page.getByText('כובע').count(), 0, 'the cancelled list left nothing behind');
       ok('"@ר" creates a missing list (with undo) and finds an existing one despite a typo');
       await p.getByRole('navigation').getByRole('button', { name: 'קניות' }).click();
+      await goShop(dad, 'רשימת הקניות');
       await p.getByText('במבה').first().waitFor();
       await p.getByRole('navigation').getByRole('button', { name: 'צ׳אט' }).click();
 
@@ -633,12 +648,13 @@ async function main() {
       await p.waitForTimeout(500);
       await send('@קניות: -גבינה');
       await notice.filter({ hasText: 'גבינה לא ברשימת הקניות' }).waitFor();
-      assert.equal(await box.inputValue(), '@קניות: -גבינה', 'removing something not on the list stays in the box');
+      assert.equal(await box.inputValue(), '-גבינה', 'removing something not on the list stays in the box');
       await send('@קניות: -במבה');
       await notice.filter({ hasText: 'הוסר: במבה' }).waitFor();
       await p.locator('.comment', { hasText: 'הוסר מהקניות: במבה' }).waitFor();
       if (process.env.SCREENSHOT_DIR) await p.screenshot({ path: `${process.env.SCREENSHOT_DIR}/chat-icons.png` });
       await p.getByRole('navigation').getByRole('button', { name: 'קניות' }).click();
+      await goShop(dad, 'רשימת הקניות');
       await p.getByText('חלב').first().waitFor();
       assert.equal(await p.locator('main').getByText('במבה', { exact: true }).count(), 0, 'במבה left the shopping list');
       await p.getByRole('navigation').getByRole('button', { name: 'צ׳אט' }).click();
@@ -665,15 +681,14 @@ async function main() {
 
     {
       const p = dad.page;
+      // The WhatsApp button now sits beside the "by department" switch, in one row.
       await p.getByRole('navigation').getByRole('button', { name: 'קניות' }).click();
-      const off = await p.getByRole('button', { name: 'שליחת הרשימה לוואטסאפ' }).evaluate((b) => {
-        const r = b.getBoundingClientRect();
-        return Math.abs(r.left + r.width / 2 - document.documentElement.clientWidth / 2);
-      });
-      assert.ok(off <= 2, `the WhatsApp button is centred (off by ${off}px)`);
+      await goShop(dad, 'רשימת הקניות');
+      await p.getByRole('button', { name: 'שליחה בוואטסאפ' }).waitFor();
       await p.getByRole('navigation').getByRole('button', { name: 'צ׳אט' }).click();
-      ok('the shopping list WhatsApp button is centred');
+      ok('the shopping list has its WhatsApp button');
       await p.getByRole('navigation').getByRole('button', { name: 'קניות' }).click();
+      await goShop(dad, 'רשימת הקניות');
       await p.evaluate(() => {
         window.__shared = null;
         navigator.share = async (d) => { window.__shared = d; };
@@ -731,7 +746,11 @@ async function main() {
         tall.style.height = '600px';
         e.append(tall);
       });
-      await p.waitForTimeout(300);
+      // On a slow machine the chat takes a little longer to follow it.
+      await p.waitForFunction((top) => {
+        const last = [...document.querySelectorAll('.comment')].find((e) => e.textContent.includes('הודעה מספר 55'));
+        return last.getBoundingClientRect().bottom <= top + 1;
+      }, composeTop, { timeout: 3000 }).catch(() => {});
       const lastAfter = await p.locator('.comment', { hasText: 'הודעה מספר 55' }).evaluate((e) => e.getBoundingClientRect().bottom);
       assert.ok(lastAfter <= composeTop + 1, `a late photo keeps the newest message in view (${lastAfter} vs ${composeTop})`);
       await p.locator('.comment', { hasText: 'הודעה מספר 54' }).evaluate((e) => e.lastChild.remove());
@@ -815,7 +834,7 @@ async function main() {
     await kid.page.getByRole('dialog').getByLabel('סגירה').click();
     ok('the daughter sees "my timetable" on her home screen and opens it');
     await dad.page.getByRole('navigation').getByRole('button', { name: 'בית' }).click();
-    await dad.page.locator('.schedule-tile', { hasText: 'לחיצה לפתיחה' }).waitFor();
+    await dad.page.locator('.schedule-tile', { hasText: 'לחיצה לצפייה' }).waitFor();
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/home-schedule.png` });
     await dad.page.locator('.schedule-tile').click();
     await dad.page.getByRole('dialog', { name: 'מערכת שעות' }).getByRole('heading', { name: /של kid/ }).waitFor();
@@ -1037,7 +1056,7 @@ async function main() {
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/library-receipts.png` });
     // A folder can go in the receipts; a receipt made in it stays there, and back leads to "קבלות".
     await libFolder(lists, 'רכב', 'קבלות');
-    const carFolder = lists.locator('section', { hasText: 'קבלות' }).locator('.folder-card', { hasText: 'רכב' });
+    const carFolder = lists.locator('.folder-card', { hasText: 'רכב' });
     await carFolder.click();
     assert.ok((await lists.getByRole('navigation', { name: 'מיקום במחברת' }).innerText()).includes('קבלות'), 'path starts at the receipts');
     await addNew(lists, 'קבלה חדשה');
@@ -1057,7 +1076,9 @@ async function main() {
     await lists.getByRole('dialog', { name: /^אפשרויות/ }).getByRole('button', { name: 'מחיקת התיקייה' }).click();
     await dad.page.getByRole('alertdialog').getByRole('button', { name: 'כן, למחוק' }).click();
     await carFolder.waitFor({ state: 'detached' });
-    for (const t of ['חשמלאי', /קבלה \d/]) {
+    // Each in its own section: one section is open at a time.
+    for (const [t, section] of [['חשמלאי', 'פתקים'], [/קבלה \d/, 'קבלות']]) {
+      await openSection(dad.page, section);
       await lists.locator('.note-card', { hasText: t }).evaluate((e) => e.scrollIntoView({ block: 'center' }));
       const box = await lists.locator('.note-card', { hasText: t }).boundingBox();
       await dad.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -1122,6 +1143,7 @@ async function main() {
     await lists.locator('.note-card', { hasText: 'קודים לבית' }).getByText('בית', { exact: true }).waitFor();
     await lists.getByLabel('חיפוש בפתקים').fill('');
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/notes-tab.png` });
+    await openSection(dad.page, 'רשימות');
     await lists.locator('.list-card', { hasText: 'ציוד לטיול' }).waitFor();
     assert.equal(await lists.locator('.list-card', { hasText: 'קודים לבית' }).count(), 0, 'notes stay out of the lists tab');
     await kid.page.getByRole('navigation').getByRole('button', { name: 'פתקים' }).click();
@@ -1136,6 +1158,7 @@ async function main() {
     await kidLists.getByRole('dialog', { name: /^אפשרויות/ }).getByRole('button', { name: 'העברה לתיקייה' }).click();
     if (process.env.SCREENSHOT_DIR) await kid.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/note-move.png` });
     await kidLists.getByRole('dialog', { name: /^העברה לתיקייה/ }).getByRole('button', { name: 'בית › ביטוחים' }).click();
+    await openSection(dad.page, 'פתקים');
     await lists.locator('.folder-card', { hasText: 'בית' }).click();
     await lists.locator('.folder-card', { hasText: 'ביטוחים' }).getByText('פתק אחד').waitFor({ timeout: 10000 });
     await lists.locator('.folder-card', { hasText: 'ביטוחים' }).click();
@@ -1269,7 +1292,7 @@ async function main() {
     await lists.locator('.who-sees').getByRole('button', { name: 'שינוי' }).click();
     await lists.getByRole('button', { name: 'רק מי שאבחר' }).click();
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/note-who-sees.png` });
-    await lists.locator('.who-edit').getByRole('button', { name: 'שמירה' }).click();
+    await lists.locator('.who-edit').getByRole('button', { name: 'שמירה', exact: true }).click();
     await lists.getByText('פתק פרטי').waitFor({ timeout: 10000 });
     await lists.locator('.who-sees').getByText('רק אני').waitFor();
     await lists.locator('.note-file').first().waitFor({ timeout: 10000 });
@@ -1280,7 +1303,7 @@ async function main() {
     await kidLists.getByText(`לא נמצא כלום עם "זהות".`).waitFor();
     await lists.locator('.who-sees').getByRole('button', { name: 'שינוי' }).click();
     await lists.locator('.who-edit').getByRole('button', { name: 'kid' }).click();
-    await lists.locator('.who-edit').getByRole('button', { name: 'שמירה' }).click();
+    await lists.locator('.who-edit').getByRole('button', { name: 'שמירה', exact: true }).click();
     await lists.locator('.who-sees').getByText('אני, kid').waitFor({ timeout: 10000 });
     await kidLists.locator('.note-card', { hasText: 'תעודות זהות' }).click({ timeout: 10000 });
     await kidLists.locator('.note-file').first().waitFor({ timeout: 10000 });
@@ -1289,7 +1312,7 @@ async function main() {
     await kidLists.getByRole('button', { name: '→ כל הפתקים' }).click();
     await lists.locator('.who-sees').getByRole('button', { name: 'שינוי' }).click();
     await lists.locator('.who-edit').getByRole('button', { name: 'כל המשפחה' }).click();
-    await lists.locator('.who-edit').getByRole('button', { name: 'שמירה' }).click();
+    await lists.locator('.who-edit').getByRole('button', { name: 'שמירה', exact: true }).click();
     await lists.getByText('פתק משפחתי, כולם יכולים לערוך').waitFor({ timeout: 10000 });
     await lists.locator('.note-file').first().waitFor({ timeout: 10000 });
     await menu(lists, 'מחיקת הפתק');
@@ -1483,7 +1506,7 @@ async function main() {
     await dad.page.getByLabel('עד שעה (לא חובה)').fill('18:15');
     if (process.env.SCREENSHOT_DIR) await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/event-end-time.png` });
     await dad.page.getByRole('group', { name: 'מי משתתף' }).getByRole('button', { name: 'kid' }).click();
-    await dad.page.getByRole('button', { name: 'שמירה' }).click();
+    await dad.page.getByRole('button', { name: 'שמירה', exact: true }).click();
     await kid.page.reload();
     await planner(kid.page, 'schedule');
     await kid.page.locator('.row', { hasText: 'חוג ציור' }).getByText('17:30').waitFor({ timeout: 10000 });
@@ -1497,7 +1520,7 @@ async function main() {
     const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
     await dad.page.getByLabel('מתאריך').fill(iso(1));
     await dad.page.getByLabel('עד תאריך').fill(iso(3));
-    await dad.page.getByRole('button', { name: 'שמירה' }).click();
+    await dad.page.getByRole('button', { name: 'שמירה', exact: true }).click();
     await dad.page.locator('.row', { hasText: 'טיול שנתי' }).locator('.until').waitFor();
     ok('multi-day event saved with an end date');
     await calMenu(dad.page, 'הוספה', 'אירוע חדש');
@@ -1505,7 +1528,7 @@ async function main() {
     await dad.page.getByLabel('תאריך', { exact: true }).fill(iso(1));
     await dad.page.locator('.sheet input[type=time]').fill('16:00');
     await dad.page.getByLabel('חוזר כל שבוע').check();
-    await dad.page.getByRole('button', { name: 'שמירה' }).click();
+    await dad.page.getByRole('button', { name: 'שמירה', exact: true }).click();
     for (const n of [1, 8, 15]) {
       await dad.page.locator('.dept', { hasText: dayLabelFor(n) }).locator('.row', { hasText: 'שיעור פרטי' }).waitFor({ timeout: 5000 });
     }
@@ -1599,7 +1622,8 @@ async function main() {
 
     if (process.env.SCREENSHOT_DIR) {
       await dad.page.getByRole('dialog').getByRole('button', { name: 'סגירה' }).click().catch(() => {});
-      await dad.page.getByRole('button', { name: 'קניות' }).click();
+      await dad.page.getByRole('navigation').getByRole('button', { name: 'קניות' }).click();
+      await goShop(dad, 'רשימת הקניות');
       await add(dad, 'עגבניות, מלפפונים, 2 אבוקדו, חצי קילו ענבים, בצל, שישייה מים\nחלב 3%, 10 ביצים, גבינה צהובה, קוטג׳\nפיתות, קילו חזה עוף, אורז, פסטה, במבה, שקיות זבל, נייר טואלט');
       await row(dad, 'נייר טואלט').waitFor();
       await dad.page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/list-long.png` });
@@ -1649,6 +1673,12 @@ async function main() {
       console.log('stress errors:', JSON.stringify([...new Set(errs)]));
     }
     console.log('\nALL CHECKS PASSED');
+  } catch (e) {
+    // A picture of each phone at the moment it failed, for CI to keep.
+    const dir = process.env.FAIL_SHOTS_DIR || process.env.SCREENSHOT_DIR;
+    const pages = browser.contexts().flatMap((c) => c.pages());
+    if (dir) for (const [i, pg] of pages.entries()) await pg.screenshot({ path: `${dir}/failed-${i}.png` }).catch(() => {});
+    throw e;
   } finally {
     await browser.close();
   }
